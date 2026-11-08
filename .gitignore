@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets: only the example file is shared
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data: your database, its backups and any exported backup files
+/data/
+/backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+taskflow-backup-*.json
+
+# Test artifacts
+test-results/
+playwright-report/
+blob-report/
+/playwright/.cache/
+coverage/
+
+# Logs and editor or OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Hosting tool folders
+.vercel/
