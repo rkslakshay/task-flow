@@ -235,7 +235,13 @@ export function rescheduleOverdue(day: string): number {
   dispatch(
     ...late.map((t): Command => {
       const days = diffDaysKey(day, dueDay(t)!);
-      return { type: "task.update", id: t.id, patch: { dueAt: shiftDays(t.dueAt, t.timed, days), startAt: shiftDays(t.startAt, t.timed, days) }, at: stamp };
+      const dueAt = shiftDays(t.dueAt, t.timed, days);
+      // A time already gone today would leave the task overdue straight away, so it becomes
+      // simply "due today" (no time). Times still ahead are kept.
+      if (t.timed && dueAt && Date.parse(dueAt) <= Date.now()) {
+        return { type: "task.update", id: t.id, patch: { dueAt: allDayIso(day), startAt: t.startAt ? allDayIso(addDaysKey(day, diffDaysKey(dayKey(t.startAt), dueDay(t)!))) : null, timed: false }, at: stamp };
+      }
+      return { type: "task.update", id: t.id, patch: { dueAt, startAt: shiftDays(t.startAt, t.timed, days) }, at: stamp };
     }),
   );
   toast.success(`${late.length} overdue task${late.length === 1 ? "" : "s"} rescheduled`, {
@@ -244,7 +250,7 @@ export function rescheduleOverdue(day: string): number {
       label: "Undo",
       onClick: () => {
         const undoAt = nowIso();
-        dispatch(...late.map((t): Command => ({ type: "task.update", id: t.id, patch: { dueAt: t.dueAt, startAt: t.startAt }, at: undoAt })));
+        dispatch(...late.map((t): Command => ({ type: "task.update", id: t.id, patch: { dueAt: t.dueAt, startAt: t.startAt, timed: t.timed }, at: undoAt })));
       },
     },
   });

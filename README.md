@@ -37,7 +37,17 @@ To stop the app, press `Ctrl` + `C` in the terminal. To start it again later, ru
 
 **Port 3000 already in use?** Run `npx next start -p 3001` and open <http://localhost:3001>.
 
-**Optional demo account:** `npm run db:seed` adds one labelled account with sample history (`demo@taskflow.test`, password `taskflow-demo`). It touches nothing else.
+**Optional demo accounts:** `npm run db:seed` creates five labelled accounts with realistic sample data, all with the password `taskflow-demo`:
+
+| Account | Persona |
+| --- | --- |
+| `aisha@demo.taskflow.test` | Student |
+| `ben@demo.taskflow.test` | Software developer |
+| `chloe@demo.taskflow.test` | Freelance designer |
+| `daniel@demo.taskflow.test` | Team lead |
+| `elena@demo.taskflow.test` | Fitness and home life |
+
+Once they exist, the sign-in page lists them at the bottom for one-click sign-in. Running the command again recreates them from scratch. It never touches any other account, and the list does not appear on an install where they were never created.
 
 ## Backups
 
@@ -129,7 +139,7 @@ Every change is a validated **command**. The browser applies it instantly, saves
 | `npm test` | Unit and integration tests |
 | `npm run test:e2e` | Browser tests on Chromium, Firefox and WebKit against the production build (run `npm run build` first; about 15 minutes) |
 | `npm run db:backup` | Consistent copy of the database into `backups/` |
-| `npm run db:seed` | Optional demo account |
+| `npm run db:seed` | Optional five demo accounts, shown on the sign-in page |
 
 ## Documentation
 

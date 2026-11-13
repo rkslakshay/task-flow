@@ -79,7 +79,7 @@ export default function PlannerPage() {
             <div role="status" data-testid="overdue-banner" className="flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger/8 px-4 py-3 text-[13px]">
               <AlertTriangle className="size-4 shrink-0 text-danger" />
               <p className="min-w-0 flex-1 basis-[16rem]">
-                <span className="font-medium">{overdueCount} overdue task{overdueCount === 1 ? "" : "s"}.</span> <span className="text-muted">Move them all at once; times of day are kept.</span>
+                <span className="font-medium">{overdueCount} overdue task{overdueCount === 1 ? "" : "s"}.</span> <span className="text-muted">Move them all at once; times still ahead are kept.</span>
               </p>
               <Button size="sm" onClick={() => rescheduleOverdue(today)}>Move to today</Button>
               <Button size="sm" onClick={() => rescheduleOverdue(addDaysKey(today, 1))}>Move to tomorrow</Button>

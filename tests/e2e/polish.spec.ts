@@ -86,21 +86,31 @@ test("overdue tasks move together, keep their times, and can be put back", async
   const yesterday = await localDay(page, -1);
   const lastWeek = await localDay(page, -7);
   const today = await localDay(page, 0);
-  const timedDue = await page.evaluate((d) => new Date(`${d}T09:30:00`).toISOString(), yesterday);
+  // One time still ahead today and one already gone, whatever time the test runs
+  // (except in the minutes either side of midnight).
+  const lateEvening = await page.evaluate((d) => new Date(`${d}T23:58:00`).toISOString(), yesterday);
+  const earlyMorning = await page.evaluate((d) => new Date(`${d}T00:01:00`).toISOString(), yesterday);
   await send(page, [
-    { type: "task.create", data: { id: crypto.randomUUID(), title: "Late timed", dueAt: timedDue, timed: true, createdAt: now() } },
+    { type: "task.create", data: { id: crypto.randomUUID(), title: "Late evening", dueAt: lateEvening, timed: true, createdAt: now() } },
+    { type: "task.create", data: { id: crypto.randomUUID(), title: "Late early", dueAt: earlyMorning, timed: true, createdAt: now() } },
     { type: "task.create", data: { id: crypto.randomUUID(), title: "Late all-day", startAt: `${lastWeek}T00:00:00.000Z`, dueAt: `${yesterday}T00:00:00.000Z`, createdAt: now() } },
   ]);
   const before = (await data(page)).tasks;
   await page.goto("/planner");
-  await expect(page.getByTestId("overdue-banner")).toContainText("2 overdue tasks");
+  await expect(page.getByTestId("overdue-banner")).toContainText("3 overdue tasks");
   await page.getByTestId("overdue-banner").getByRole("button", { name: "Move to today" }).click();
+  // Nothing is left overdue: that is the point of the button.
   await expect(page.getByTestId("overdue-banner")).toHaveCount(0);
   await synced(page);
   const moved = (await data(page)).tasks;
-  const timed = moved.find((t: { title: string }) => t.title === "Late timed");
+  const evening = moved.find((t: { title: string }) => t.title === "Late evening");
+  const early = moved.find((t: { title: string }) => t.title === "Late early");
   const allDay = moved.find((t: { title: string }) => t.title === "Late all-day");
-  expect(await page.evaluate((iso) => { const d = new Date(iso); return [d.getHours(), d.getMinutes()]; }, timed.dueAt)).toEqual([9, 30]);
+  // A time still ahead today is kept...
+  expect(evening.timed).toBe(true);
+  expect(await page.evaluate((iso) => { const d = new Date(iso); return [d.getHours(), d.getMinutes()]; }, evening.dueAt)).toEqual([23, 58]);
+  // ...one already gone becomes "due today" without a time.
+  expect(early).toMatchObject({ timed: false, dueAt: `${today}T00:00:00.000Z` });
   expect(allDay.dueAt).toBe(`${today}T00:00:00.000Z`);
   // The start-to-due gap of six days is kept.
   expect(allDay.startAt).toBe(`${await localDay(page, -6)}T00:00:00.000Z`);
@@ -108,7 +118,7 @@ test("overdue tasks move together, keep their times, and can be put back", async
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
   await synced(page);
   const back = (await data(page)).tasks;
-  for (const t of before) expect(back.find((x: { id: string }) => x.id === t.id)).toMatchObject({ dueAt: t.dueAt, startAt: t.startAt });
+  for (const t of before) expect(back.find((x: { id: string }) => x.id === t.id)).toMatchObject({ dueAt: t.dueAt, startAt: t.startAt, timed: t.timed });
 });
 
 test("labels and categories can be renamed and recoloured without losing assignments", async ({ page }) => {
