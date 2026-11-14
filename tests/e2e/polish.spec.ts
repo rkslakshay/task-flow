@@ -246,13 +246,32 @@ test("getting-started checklist ticks itself off and can be dismissed", async ({
   await expect(card).toContainText("0 of 6 done");
   await card.getByRole("button", { name: "Try an example" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Save task" }).click();
+  await expect(card).toContainText("1 of 6 done");
+  await expect(card.locator("li[data-done]")).toContainText("Create a task");
+
+  // Planning the day: applying the Day Planner ticks "Plan your day".
+  // Tomorrow, so the test does not depend on how much of today's working hours are left.
+  await quickAdd(page, "Write the quarterly report, high priority");
+  await card.getByRole("link", { name: "Open planner" }).click();
+  await page.getByRole("button", { name: "Tomorrow" }).click();
+  await page.getByRole("button", { name: /^Apply/ }).click();
+  await synced(page);
+  await page.goto("/");
   await expect(card).toContainText("2 of 6 done");
+  await expect(card.locator("li[data-done]")).toContainText(["Create a task", "Plan your day"]);
+
   await card.getByRole("button", { name: "Dismiss the getting-started checklist" }).click();
   await expect(card).toHaveCount(0);
   await synced(page);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("get-started")).toHaveCount(0);
+
+  // It can be brought back from Settings.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Show on dashboard" }).click();
+  await page.goto("/");
+  await expect(page.getByTestId("get-started")).toContainText("2 of 6 done");
 });
 
 test("sync: own changes avoid re-downloading everything; other devices catch up cheaply", async ({ page, browser }) => {

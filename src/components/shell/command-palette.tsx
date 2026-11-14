@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Bookmark, CalendarClock, CheckSquare, FolderKanban, Goal, Keyboard, Moon, Plus, Repeat, Sun, Timer } from "lucide-react";
+import { Bookmark, CalendarClock, CircleCheckBig, CheckSquare, FolderKanban, Goal, Keyboard, Moon, Plus, Repeat, Sun, Timer } from "lucide-react";
 import { overdueTasks } from "@/lib/analytics";
 import { rescheduleOverdue } from "@/lib/client/actions";
 import { addDaysKey, todayKey } from "@/lib/dates";
@@ -70,6 +70,7 @@ export function CommandPalette() {
                 >
                   Switch to {theme === "light" ? "dark" : "light"} mode
                 </Item>
+                <Item value="getting started checklist onboarding tour help" icon={<CircleCheckBig />} onSelect={() => run(() => { dispatch({ type: "settings.update", settings: { onboardingDismissed: false } }); router.push("/"); })}>Show getting-started checklist</Item>
                 <Item value="keyboard shortcuts help" icon={<Keyboard />} onSelect={() => run(() => useUI.getState().setShortcutsOpen(true))} meta="?">Keyboard shortcuts</Item>
                 {overdueCount > 0 && (
                   <>

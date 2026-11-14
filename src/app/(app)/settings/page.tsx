@@ -3,6 +3,7 @@
 import { Download, KeyRound, Laptop, LogOut, Moon, Plus, Sun, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { showGetStarted } from "@/components/onboarding";
 import { signOut } from "@/components/shell/app-shell";
 import { Button, buttonStyles, Card, CardHeader, Checkbox, cn, ColorPicker, Confirm, Dialog, Field, Input, PageHeader, Popover, PopoverContent, PopoverTrigger, Select, Switch } from "@/components/ui";
 import { isBackup } from "@/lib/backup";
@@ -112,6 +113,13 @@ function AppearanceSection() {
               <button key={a.id} type="button" aria-label={a.label} aria-pressed={s.accent === a.id} onClick={() => setSetting({ accent: a.id })} className={cn("size-6 rounded-full transition-transform hover:scale-110", s.accent === a.id && "ring-2 ring-ink/70 ring-offset-2 ring-offset-surface")} style={{ background: a.color }} />
             ))}
           </div>
+        </Row>
+        <Row label="Getting-started checklist" hint="Five first steps, shown on the dashboard.">
+          {s.onboardingDismissed ? (
+            <Button size="sm" onClick={showGetStarted}>Show on dashboard</Button>
+          ) : (
+            <span className="text-xs text-muted">Showing on the dashboard</span>
+          )}
         </Row>
       </div>
     </Card>
