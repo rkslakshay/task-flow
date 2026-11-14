@@ -22,6 +22,8 @@ import {
   SESSION_COOKIE,
 } from "@/lib/server/auth";
 import { DEFAULT_SETTINGS } from "@/lib/types";
+import { isDemoEmail } from "@/lib/demo-accounts";
+import { demoModeEnabled } from "@/lib/server/demo-mode";
 import { isValidZone } from "@/lib/dates";
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
@@ -82,6 +84,20 @@ const handlers: Record<string, Handler> = {
       throw new HttpError(401, "Incorrect email or password");
     }
     await clearThrottle(db, key);
+    await signIn(req, user.id);
+    return NextResponse.json({ ok: true });
+  },
+
+  /** Local demo mode only: signs in to one of the seeded demo accounts, and nothing else. */
+  async demo(req, raw) {
+    if (!demoModeEnabled(req.headers.get("host"))) throw new HttpError(404, "Not found");
+    const email = typeof (raw as { email?: unknown })?.email === "string" ? (raw as { email: string }).email.trim().toLowerCase() : "";
+    if (!isDemoEmail(email)) throw new HttpError(400, "That is not a demo account");
+    const db = await getDb();
+    const user = (await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, email)).limit(1))[0];
+    if (!user) throw new HttpError(404, "The demo accounts have not been created. Run npm run db:seed.");
+    // Replaces any current session, so two accounts are never signed in at once in this browser.
+    await deleteCurrentSession();
     await signIn(req, user.id);
     return NextResponse.json({ ok: true });
   },

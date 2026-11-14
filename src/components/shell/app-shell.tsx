@@ -1,6 +1,7 @@
 "use client";
 
-import { CloudOff, Bell, Check, Keyboard, Loader2, Menu as MenuIcon, PanelLeft, Plus, RefreshCw, Search, Settings as SettingsIcon, Timer, Pause, Play, LogOut, Sun, Moon } from "lucide-react";
+import { CloudOff, Bell, Check, Keyboard, Loader2, Menu as MenuIcon, PanelLeft, Plus, RefreshCw, Search, Settings as SettingsIcon, Timer, Pause, Play, LogOut, Sun, Moon, Users } from "lucide-react";
+import { isDemoEmail } from "@/lib/demo-accounts";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -27,14 +28,14 @@ export function applyTheme(theme: string, accent: string) {
   document.documentElement.dataset.accent = accent;
 }
 
-export async function signOut() {
+export async function signOut(to = "/login") {
   await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
   await clearLocalData();
   try {
     localStorage.removeItem("tf-theme");
     localStorage.removeItem("tf-accent");
   } catch {}
-  location.assign("/login");
+  location.assign(to);
 }
 
 function Splash() {
@@ -276,6 +277,7 @@ function ProfileMenu() {
         <div className="px-2.5 py-1.5">
           <p className="truncate text-[13px] font-medium">{user.name}</p>
           <p className="truncate text-xs text-faint">{user.email}</p>
+          {isDemoEmail(user.email) && <p className="mt-1 w-fit rounded bg-accent/12 px-1.5 py-0.5 text-[11px] font-medium text-accent">Demo account</p>}
         </div>
         <MenuSeparator />
         <MenuItem onSelect={() => router.push("/settings")}><SettingsIcon /> Settings</MenuItem>
@@ -284,6 +286,7 @@ function ProfileMenu() {
           {dark ? <Sun /> : <Moon />} {dark ? "Light mode" : "Dark mode"}
         </MenuItem>
         <MenuSeparator />
+        {isDemoEmail(user.email) && <MenuItem onSelect={() => void signOut("/demo")}><Users /> Switch demo account</MenuItem>}
         <MenuItem onSelect={() => void signOut()}><LogOut /> Sign out</MenuItem>
       </MenuContent>
     </Menu>

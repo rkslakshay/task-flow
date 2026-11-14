@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
+import { DemoQuickList } from "@/components/demo-picker";
 import { Button, Card, Field, Input } from "@/components/ui";
 import { loginSchema, recoverSchema, registerSchema } from "@/lib/auth-schemas";
 import { clearLocalData, prepareLocalDataFor } from "@/lib/client/store";
@@ -33,56 +34,20 @@ const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () =>
 
 const safeNext = () => safeNextPath(new URLSearchParams(location.search).get("next"), location.origin);
 
-/** One-click sign-in for the seeded demo accounts. Shown only when they exist. */
-function DemoAccounts({ accounts, password }: { accounts: DemoAccount[]; password: string }) {
-  const hydrated = useHydrated();
-  const [busy, setBusy] = useState<string | null>(null);
-  const signInAs = async (email: string) => {
-    setBusy(email);
-    try {
-      await post("login", { email, password });
-      await prepareLocalDataFor(email);
-      location.assign(safeNext());
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(null);
-    }
-  };
+/** One-click sign-in for the seeded demo accounts, in local demo mode only. */
+function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
   return (
     <Card data-testid="demo-accounts" className="mt-4 p-4">
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h2 className="text-[13px] font-medium">Demo accounts</h2>
-        <p className="text-xs text-muted">
-          Password for all: <code className="rounded bg-surface-3 px-1 font-mono text-ink">{password}</code>
-        </p>
+        <Link href="/demo" className="text-xs text-muted hover:text-ink">What is in each?</Link>
       </div>
-      <ul className="space-y-1">
-        {accounts.map((a) => (
-          <li key={a.email}>
-            <button
-              type="button"
-              disabled={!hydrated || busy !== null}
-              onClick={() => void signInAs(a.email)}
-              aria-label={`Sign in as ${a.name}, ${a.persona}`}
-              className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2 disabled:opacity-60"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#0b0c0e]" style={{ background: a.color }} aria-hidden="true">
-                {a.name.split(" ").map((p) => p[0]).join("")}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{a.name}</span>
-                <span className="block truncate text-xs text-muted">{a.persona} · {a.email}</span>
-              </span>
-              <span className="shrink-0 text-xs text-muted">{busy === a.email ? "Signing in..." : "Sign in"}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <DemoQuickList accounts={accounts} />
     </Card>
   );
 }
 
-export function LoginForm({ demoAccounts = [], demoPassword = "" }: { demoAccounts?: DemoAccount[]; demoPassword?: string }) {
+export function LoginForm({ demoAccounts = [] }: { demoAccounts?: DemoAccount[] }) {
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<z.input<typeof loginSchema>>({ resolver: zodResolver(loginSchema) });
   const { errors, isSubmitting } = formState;
@@ -123,7 +88,7 @@ export function LoginForm({ demoAccounts = [], demoPassword = "" }: { demoAccoun
         <Link href="/forgot" className="text-muted hover:text-ink">Forgot password?</Link>
       </div>
     </Card>
-    {demoAccounts.length > 0 && <DemoAccounts accounts={demoAccounts} password={demoPassword} />}
+    {demoAccounts.length > 0 && <DemoAccounts accounts={demoAccounts} />}
     </>
   );
 }
