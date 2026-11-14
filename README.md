@@ -1,8 +1,60 @@
 # TaskFlow
 
-A local-first productivity platform: tasks, projects, calendar, Kanban, habits, focus sessions, goals, analytics, a day planner and a rule-based assistant, in one app.
+**Your work, habits, and goals. Finally in sync.**
 
-It costs nothing to run. There are no paid services, no AI APIs and no accounts with third parties. Your data lives in a SQLite file on your own machine.
+TaskFlow is a local-first productivity workspace: tasks, projects, a calendar, a Kanban board, a smart day planner, focus sessions, habits, goals, analytics and a rule-based assistant, in one app that runs on your own computer.
+
+It costs nothing to run. There are no paid services, no AI APIs, no trackers and no accounts with third parties. Your data lives in one SQLite file on your own machine, and the app keeps working offline.
+
+![The TaskFlow dashboard, signed in as a demo account](portfolio/screenshots/03-dashboard.png)
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Architecture in brief](#architecture-in-brief)
+- [Local setup](#local-setup)
+- [Demo accounts](#demo-accounts)
+- [Testing](#testing)
+- [Backups](#backups)
+- [What's in it](#whats-in-it)
+- [Known limitations](#known-limitations)
+- [Zero-cost by design](#zero-cost-by-design)
+- [Commands](#commands)
+- [Documentation](#documentation)
+
+## Screenshots
+
+All screenshots are of the running app with the included demo data, captured by `npm run screenshots` (see [DEMO_GUIDE.md](DEMO_GUIDE.md#regenerating-the-screenshots)).
+
+| | |
+| --- | --- |
+| ![Landing page](portfolio/screenshots/01-landing.png) Landing page | ![Demo account picker](portfolio/screenshots/02-demo-selection.png) Demo account picker |
+| ![Tasks](portfolio/screenshots/04-tasks.png) Tasks | ![Calendar](portfolio/screenshots/05-calendar.png) Calendar |
+| ![Kanban board](portfolio/screenshots/06-kanban.png) Kanban board | ![Smart Day Planner](portfolio/screenshots/07-day-planner.png) Smart Day Planner |
+| ![Focus timer](portfolio/screenshots/08-focus.png) Focus timer | ![Habits](portfolio/screenshots/09-habits.png) Habits |
+| ![Goals](portfolio/screenshots/10-goals.png) Goals | ![Analytics](portfolio/screenshots/11-analytics.png) Analytics |
+| ![First-run checklist](portfolio/screenshots/13-first-run-onboarding.png) First-run checklist | <img src="portfolio/screenshots/12-mobile-dashboard.png" alt="Dashboard on a phone" width="220"> Phone layout |
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| App framework | Next.js 16 (App Router), React 19, TypeScript |
+| Styling and UI | Tailwind CSS 4, Radix primitives, lucide icons, Geist and Instrument Serif fonts (bundled, no font CDN) |
+| Data | SQLite through `@libsql/client` and Drizzle ORM, with migrations applied on start |
+| Validation | zod, shared by the browser and the server |
+| Client state | zustand, IndexedDB (`idb-keyval`) for the offline copy, a service worker for the app shell |
+| Interaction | dnd-kit (mouse, touch and keyboard drag and drop), cmdk command palette, recharts, react-hook-form |
+| Testing | Vitest (unit and integration), Playwright on Chromium, Firefox and WebKit, axe-core accessibility checks |
+
+All dependencies are open source and free. There are no runtime calls to any external service.
+
+## Architecture in brief
+
+Every change is a validated **command** (`task.create`, `habit.log`, ...). The browser applies it to its local copy at once, queues it on the device, and sends it to the Next.js server, which checks the session, validates it again and applies it to SQLite in a transaction. The same mechanism gives instant UI, offline editing and multi-tab sync. Planning, prioritisation and the assistant are deterministic functions that run locally.
+
+Details, diagrams and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Local setup
 
@@ -27,7 +79,7 @@ You need [Node.js](https://nodejs.org) 20.9 or newer (free). Nothing else: no da
    npm start
    ```
 
-5. Open <http://localhost:3000> and create an account.
+5. Open <http://localhost:3000>. The landing page links to **Sign in**, where you can create an account, and to the demo accounts described below.
 
 On first start, TaskFlow creates its database at `data/taskflow.db` and sets up its tables. Your data stays in that file and survives restarts.
 
@@ -37,17 +89,49 @@ To stop the app, press `Ctrl` + `C` in the terminal. To start it again later, ru
 
 **Port 3000 already in use?** Run `npx next start -p 3001` and open <http://localhost:3001>.
 
-**Optional demo accounts:** `npm run db:seed` creates five labelled accounts with realistic sample data, all with the password `taskflow-demo`:
+## Demo accounts
 
-| Account | Persona |
-| --- | --- |
-| `aisha@demo.taskflow.test` | Student |
-| `ben@demo.taskflow.test` | Software developer |
-| `chloe@demo.taskflow.test` | Freelance designer |
-| `daniel@demo.taskflow.test` | Team lead |
-| `elena@demo.taskflow.test` | Fitness and home life |
+Five optional demo accounts show TaskFlow with weeks of realistic history already in it. Create them once:
 
-Once they exist, the sign-in page lists them at the bottom for one-click sign-in. Running the command again recreates them from scratch. It never touches any other account, and the list does not appear on an install where they were never created.
+```bash
+npm run db:seed
+```
+
+Then open <http://localhost:3000/demo> (or click **Explore the demo** on the landing page) and pick a persona:
+
+| Persona | Account | Worth a look |
+| --- | --- | --- |
+| Aisha Khan, student | `aisha@demo.taskflow.test` | Focus history, dissertation goal, repeating study task |
+| Ben Carter, software developer | `ben@demo.taskflow.test` | Release board, twelve weeks of trends, an overdue bug |
+| Chloe Martin, freelance designer | `chloe@demo.taskflow.test` | Client deadlines on the calendar, unscheduled work |
+| Daniel Okafor, team lead | `daniel@demo.taskflow.test` | A full day for the Day Planner, hiring goal |
+| Elena Rossi, fitness and home life | `elena@demo.taskflow.test` | Habit streaks, marathon goal |
+
+- **One click, local only.** The demo page and the list under the sign-in form open an account without a password, but only in *local demo mode*: by default, when the app is opened on the computer it runs on (`localhost`, `127.0.0.1` or `::1`). The shared password is not shown on any page.
+- **Choosing deliberately.** Set `TASKFLOW_DEMO_MODE=on` to offer one-click demo sign-in on any address (a public demo server), or `TASKFLOW_DEMO_MODE=off` to turn it off. If you put TaskFlow behind a reverse proxy, set it explicitly, because a proxy may forward requests as `localhost`.
+- **Password sign-in** also works: every demo account uses `taskflow-demo`. Treat these accounts as public.
+- **Separate data.** Each account sees only its own records. Opening a demo account first signs out and clears what this browser cached, and the account menu has *Switch demo account* to go back to the picker.
+- **Resetting.** Running `npm run db:seed` again recreates all five from scratch. It never touches any other account, and nothing about the demo appears on an install where it was never run.
+
+A guided walkthrough for each persona is in [DEMO_GUIDE.md](DEMO_GUIDE.md).
+
+## Testing
+
+```bash
+npm run verify
+```
+
+This runs type checking, lint, the unit and integration tests and a production build. For the browser tests, build first and then run them:
+
+```bash
+npm run build
+```
+
+```bash
+npm run test:e2e
+```
+
+They run against the production build on Chromium (desktop and a Pixel 7 phone profile), Firefox and WebKit, with their own throwaway database (`data/e2e-test.db`), never `data/taskflow.db`. Coverage and the latest results: [TESTING_REPORT.md](TESTING_REPORT.md).
 
 ## Backups
 
@@ -125,9 +209,20 @@ npm start
 
 The November 2026 release polish adds one column (`users.data_version`), used to avoid re-downloading unchanged data.
 
-## How it works
+## Known limitations
 
-Every change is a validated **command**. The browser applies it instantly, saves it to a queue on the device, and sends it to the server when it can. That single mechanism gives instant UI and offline editing across every module. See [ZERO_COST_ARCHITECTURE.md](ZERO_COST_ARCHITECTURE.md).
+- **One computer by default.** There is no cloud sync. Using it from a phone means reaching your computer over the network, or hosting the server yourself.
+- **Not encrypted at rest.** `data/taskflow.db` is a plain SQLite file; protect it like any personal file.
+- **No email.** Password resets use the recovery key shown at sign-up.
+- **Rules, not AI.** The planner and assistant are deterministic; the assistant says so when it does not understand. The task parser is English only.
+- **Notifications need the app open** in a tab or as an installed app.
+- **Offline edits** use last-write-wins if the same field is changed on two devices.
+
+The full list is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#known-limitations).
+
+## Zero-cost by design
+
+TaskFlow needs Node.js and nothing else: no database server, no API keys, no `.env` file, no credit card. Every dependency is free and open source, fonts and icons are bundled, and the app makes no calls to outside services at runtime. [ZERO_COST_ARCHITECTURE.md](ZERO_COST_ARCHITECTURE.md) lists every dependency and the free hosting options with their limits.
 
 ## Commands
 
@@ -139,10 +234,15 @@ Every change is a validated **command**. The browser applies it instantly, saves
 | `npm test` | Unit and integration tests |
 | `npm run test:e2e` | Browser tests on Chromium, Firefox and WebKit against the production build (run `npm run build` first; about 15 minutes) |
 | `npm run db:backup` | Consistent copy of the database into `backups/` |
-| `npm run db:seed` | Optional five demo accounts, shown on the sign-in page |
+| `npm run db:seed` | Optional five demo accounts, opened from `/demo` |
+| `npm run screenshots` | Re-captures `portfolio/screenshots/` from a separate throwaway database (run `npm run build` first) |
 
 ## Documentation
 
+- [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): what TaskFlow is, who it is for, and its scope
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, the sync model, security, trade-offs
+- [DEMO_GUIDE.md](DEMO_GUIDE.md): the five personas, a guided tour and a short demo script
+- [PORTFOLIO_CASE_STUDY.md](PORTFOLIO_CASE_STUDY.md): problem, decisions, challenges and lessons
 - [SETUP_GUIDE.md](SETUP_GUIDE.md): install, phone access, backups, troubleshooting
 - [ZERO_COST_ARCHITECTURE.md](ZERO_COST_ARCHITECTURE.md): design, every dependency, hosting options and their limits
 - [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md): tables, relationships, security
