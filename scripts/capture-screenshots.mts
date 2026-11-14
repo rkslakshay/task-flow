@@ -26,6 +26,8 @@ type Shot = {
   file: string;
   path: string;
   as?: string;
+  /** Signs up a brand-new account instead, to show the first-run experience. */
+  newUser?: boolean;
   /** Prepares the page after it loads, e.g. picks a view. */
   prepare?: (page: Page) => Promise<void>;
   mobile?: boolean;
@@ -45,7 +47,8 @@ const SHOTS: Shot[] = [
   { file: "09-habits", path: "/habits", as: "elena", publish: true },
   { file: "10-goals", path: "/goals", as: "elena", publish: true },
   { file: "11-analytics", path: "/analytics", as: "ben", publish: true },
-  { file: "12-mobile-dashboard", path: "/", as: "elena", mobile: true, publish: true },
+  { file: "12-mobile-dashboard", path: "/", as: "elena", mobile: true },
+  { file: "13-first-run-onboarding", path: "/", newUser: true },
 ];
 
 const only = process.argv.slice(2);
@@ -78,6 +81,14 @@ function stopServer(server: ReturnType<typeof spawn>) {
   } else server.kill("SIGTERM");
 }
 
+async function register(context: BrowserContext) {
+  const res = await context.request.post(`${BASE}/api/auth/register`, {
+    data: { name: "Sam Taylor", email: "sam@example.test", password: "portfolio-screens", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    headers: { Origin: BASE },
+  });
+  if (!res.ok()) throw new Error(`Could not register: ${res.status()}`);
+}
+
 async function signIn(context: BrowserContext, who: string) {
   const res = await context.request.post(`${BASE}/api/auth/login`, {
     data: { email: `${who}@demo.taskflow.test`, password: PASSWORD },
@@ -90,6 +101,8 @@ async function signIn(context: BrowserContext, who: string) {
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForFunction(() => !document.querySelector(".skeleton"), null, { timeout: 15000 }).catch(() => {});
+  // Inside the app: wait until the sync indicator settles, so it shows a tick, not a spinner.
+  await page.waitForFunction(() => document.querySelector('[data-testid="sync-status"]')?.getAttribute("data-state") !== "syncing", null, { timeout: 15000 }).catch(() => {});
   // Fonts and chart animations.
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1200);
@@ -113,6 +126,7 @@ try {
       reducedMotion: "reduce",
     });
     if (shot.as) await signIn(context, shot.as);
+    if (shot.newUser) await register(context);
     const page = await context.newPage();
     const res = await page.goto(BASE + shot.path);
     if (!res || res.status() >= 400) throw new Error(`${shot.path} returned ${res?.status()}`);
