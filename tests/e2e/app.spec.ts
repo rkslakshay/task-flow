@@ -18,7 +18,8 @@ test.describe("authentication", () => {
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto("/");
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/welcome$/);
+    await page.goto("/login");
 
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("wrong-password");

@@ -213,10 +213,14 @@ function commandsFor(p: Persona, rand: () => number): Command[] {
   const labelIds = p.labels.map(() => id());
   p.labels.forEach((name, i) => cmds.push({ type: "label.create", data: { id: labelIds[i], name, color: i ? "#f472b6" : "#a78bfa" } }));
 
-  const task = (title: string, extra: Record<string, unknown>, created = -7): Command =>
-    ({ type: "task.create", data: { id: id(), title, createdAt: iso(created), position: Date.now() + rand() * 1000, ...extra } }) as Command;
+  const task = (title: string, extra: Record<string, unknown>, created = -7, taskId = id()): Command =>
+    ({ type: "task.create", data: { id: taskId, title, createdAt: iso(created), position: Date.now() + rand() * 1000, ...extra } }) as Command;
 
+  // Open tasks that focus sessions can be linked to.
+  const focusable: string[] = [];
   for (const t of p.tasks) {
+    const taskId = id();
+    if (t.project !== undefined && t.status !== "done") focusable.push(taskId);
     const timed = typeof t.due === "object";
     const due = t.due === undefined ? null : typeof t.due === "number" ? allDay(t.due) : iso(t.due.day, t.due.hour);
     cmds.push(
@@ -233,14 +237,18 @@ function commandsFor(p: Persona, rand: () => number): Command[] {
         labelIds: t.label === undefined ? [] : [labelIds[t.label]],
         checklist: (t.checklist ?? []).map((text, i) => ({ id: id(), text, done: i === 0 })),
         recurrence: t.weekdays ? { freq: "weekly", interval: 1, weekdays: t.weekdays } : null,
-      }),
+      },
+      // Added over the last two weeks rather than all on one day.
+      -1 - Math.floor(rand() * 14),
+      taskId),
     );
   }
 
   // Backdated, completed history so analytics, streaks and trends have something to show.
   const count = 45 + Math.floor(rand() * 35);
   for (let i = 0; i < count; i++) {
-    const back = -Math.floor(rand() * 75) - 1;
+    // The first few land on each of the last days, so the completion streak is visible.
+    const back = i < 4 ? -(i + 1) : -Math.floor(rand() * 75) - 1;
     const est = [15, 30, 45, 60][i % 4];
     cmds.push(
       task(
@@ -274,7 +282,7 @@ function commandsFor(p: Persona, rand: () => number): Command[] {
     const minutes = rand() < 0.75 ? 25 : 50;
     cmds.push({
       type: "focus.create",
-      data: { id: id(), taskId: null, kind: minutes === 25 ? "pomodoro" : "custom", plannedSeconds: minutes * 60, actualSeconds: minutes * 60, completed: true, startedAt: start.toISOString(), endedAt: new Date(start.getTime() + minutes * 60000).toISOString() },
+      data: { id: id(), taskId: rand() < 0.6 && focusable.length ? focusable[Math.floor(rand() * focusable.length)] : null, kind: minutes === 25 ? "pomodoro" : "custom", plannedSeconds: minutes * 60, actualSeconds: minutes * 60, completed: true, startedAt: start.toISOString(), endedAt: new Date(start.getTime() + minutes * 60000).toISOString() },
     });
   }
 

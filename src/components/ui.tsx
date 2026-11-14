@@ -1,32 +1,14 @@
 "use client";
 
-import { cva, type VariantProps } from "class-variance-authority";
-import { clsx, type ClassValue } from "clsx";
+import type { VariantProps } from "class-variance-authority";
 import { Check, ChevronDown, X } from "lucide-react";
 import { Checkbox as RCheckbox, Dialog as RDialog, DropdownMenu as RMenu, Popover as RPopover, Select as RSelect, Switch as RSwitch, Tooltip as RTooltip } from "radix-ui";
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+import { buttonStyles, cn } from "./styles";
 
 /** The design-system primitives, in the shadcn/ui style: Radix behaviour, our own Tailwind skin. */
 
-export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
-
-export const buttonStyles = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors select-none disabled:opacity-50 disabled:pointer-events-none [&_svg]:shrink-0",
-  {
-    variants: {
-      variant: {
-        primary: "bg-accent text-accent-fg hover:bg-accent-strong",
-        secondary: "bg-surface-2 text-ink border border-line hover:bg-surface-3",
-        ghost: "text-muted hover:bg-surface-2 hover:text-ink",
-        danger: "bg-danger/12 text-danger hover:bg-danger/20",
-      },
-      // Small controls grow on phones: fingers need more room than cursors.
-      size: { sm: "h-7 px-2.5 text-xs max-sm:h-9 max-sm:px-3 [&_svg]:size-3.5", md: "h-9 px-3 text-[13px] [&_svg]:size-4", lg: "h-11 px-4 text-sm [&_svg]:size-4", icon: "size-8 max-sm:size-10 [&_svg]:size-4", iconSm: "size-7 max-sm:size-9 [&_svg]:size-3.5" },
-    },
-    defaultVariants: { variant: "secondary", size: "md" },
-  },
-);
+export { buttonStyles, cn };
 
 export const Button = forwardRef<HTMLButtonElement, ComponentProps<"button"> & VariantProps<typeof buttonStyles>>(function Button({ className, variant, size, type = "button", ...props }, ref) {
   return <button ref={ref} type={type} className={cn(buttonStyles({ variant, size }), className)} {...props} />;
