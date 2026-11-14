@@ -9,6 +9,9 @@
 | Auth | Register, login, logout, session persistence, protected routes | Tested |
 | Auth | Password reset by recovery key, change password, change email, new recovery key, delete account | Tested |
 | Auth | Sessions extend with use; password reset signs out other devices | Tested |
+| Public | Landing page at `/welcome` (signed-out `/` redirects there), real screenshots, product tour tabs | Tested |
+| Public | Demo picker at `/demo`; one-click persona sign-in in local demo mode (`TASKFLOW_DEMO_MODE`); "Switch demo account" | Tested |
+| Onboarding | Optional checklist: create a task, create a project, plan your day, start a focus session, track a habit, back up; reopen from Settings or the palette | Tested (task, plan, dismiss, reopen); others Implemented |
 | Dashboard | Greeting, date, progress, stats, priorities, deadlines, chart, activity, habits, quick capture | Tested (activity, habits, capture); others Implemented |
 | Dashboard | Getting-started checklist that ticks itself and can be dismissed | Tested |
 | Tasks | Create, edit, delete, duplicate, priorities, dates, estimates, subtasks, checklists | Tested |

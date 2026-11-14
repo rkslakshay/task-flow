@@ -1,15 +1,16 @@
 # Testing report
 
-**Latest full run: 8 November 2026**, after the release polish. Windows 11, Node 24.19, against the production build. Findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
+**Latest full run: 14 November 2026**, after the portfolio work (landing page, demo mode, onboarding). Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
 
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npm run typecheck` | Pass, no errors |
 | Lint | `npm run lint` | Pass, 0 errors, 1 warning |
-| Unit and integration | `npm test` | **149 of 149 passed** |
-| End-to-end, Chromium (desktop and phone) | `npm run test:e2e` | **82 of 82 passed** |
-| End-to-end, Firefox | core and release-polish suites | **34 of 34 passed** |
-| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **34 of 34 passed** |
+| Unit and integration | `npm test` | **152 of 152 passed** |
+| End-to-end, Chromium desktop | `npm run test:e2e` | **81 of 81 passed** (after one test fix, below) |
+| End-to-end, Chromium phone (Pixel 7) | mobile suites | **13 of 13 passed** |
+| End-to-end, Firefox | core and release-polish suites | **34 of 34 passed** (after the same fix) |
+| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **34 of 34 passed** (after the same fix and one rerun) |
 | Production build | `npm run build` | Pass |
 | Production dependency audit | `npm audit --omit=dev` | 0 vulnerabilities |
 
@@ -19,7 +20,18 @@ The one lint warning is informational: React Compiler skips optimising the habit
 
 **Your data:** all testing used throwaway databases (`data/e2e-test.db`, plus review and debug copies that were deleted afterwards). `data/taskflow.db` was never opened; its timestamp is unchanged from 7 November.
 
-### How the final run got there
+### 14 November run
+
+The full run had 158 passes and 4 failures:
+
+- **The notifications test failed on all three engines.** It created a task due "yesterday" computed in UTC, while the test browser runs in New York time. Between midnight and 5 am UTC that date is still today in New York, so the task was not overdue and no alert appeared. This is a test bug that depended on the hour, not an app bug; the test now uses a date two days back. It then passed 6 of 6 (two repeats on each engine).
+- **The board drag test failed once on WebKit** and passed 2 of 2 on the rerun. Playwright's WebKit build for Windows is noticeably slower, and this test has been intermittent there before.
+
+New in this run: `landing.spec.ts`, `mobile-landing.spec.ts`, a rewritten `demo.spec.ts`, an extended getting-started test and `tests/unit/demo-mode.test.ts`.
+
+**Your data:** `data/taskflow.db` was not opened by any test or by the screenshot script; its timestamp is unchanged since the demo accounts were created on 14 November at 02:56. Screenshots use their own throwaway `data/portfolio.db`.
+
+### How the 8 November run got there
 
 The first full run after the release polish had 6 failures, and the second had 2. Each was diagnosed before anything was changed:
 
@@ -61,7 +73,7 @@ Runs on all three engines:
 | Task dialog | "More options" collapsed for plain tasks, open when used, summary when collapsed; inline category creation |
 | Calendar | Dragging a block's edge and arrow keys change its length; keyboard view switching |
 | Task list keyboard | J/K, Enter, X, Delete with undo, / |
-| Getting started | Ticks itself from real data; dismissal survives a reload |
+| Getting started | Ticks itself from real data (task, planning the day); dismissal survives a reload; Settings brings it back |
 | Sync | No large download after your own change; a second device picks up a change; a no-change check is tiny |
 | Quick capture | "Default" priority uses the setting |
 
@@ -86,6 +98,9 @@ Elsewhere: the backup test now checks the preview, on-the-spot rejection of bad 
 | `audit.spec.ts` | Editing safety, module interplay, keyboard access, security probes, offline after re-sign-in, cleanup on sign-out, installability, axe scans in both themes, and the crawler that clicks every control |
 | `mobile.spec.ts`, `mobile-touch.spec.ts` | Phone layout on every screen, real touch events for drag and swipe, target and font sizes, toast placement, dialog fit |
 | `perf.spec.ts` | The 5,000-task stress test above |
+| `landing.spec.ts` | Signed-out `/` goes to the landing page; in-page links, every screenshot loads, links to demo and sign-in and back; keyboard-operable product tour tabs; axe on `/welcome` and `/demo`; signed-in visitors get "Open TaskFlow" |
+| `mobile-landing.spec.ts` | `/welcome`, `/demo` and `/login` fit a phone without sideways scrolling; main actions work by tap |
+| `demo.spec.ts` | Demo hidden until seeded; the demo endpoint refuses other accounts; all five personas open with one click and see exactly their own projects; no record id is shared between any two personas; the password is not on any page; switching personas leaves nothing of the previous one in the UI, the API or the device cache, and the previous account keeps its changes |
 | `polish.spec.ts` | The release-polish features listed above. **Runs on all three engines** |
 
 ## Bugs found during the audit

@@ -472,7 +472,9 @@ test.describe("analytics, planner, assistant", () => {
 test.describe("notifications, search, settings", () => {
   test("generates in-app notifications and manages them", async ({ page }) => {
     await registerUser(page);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    // Two days back in UTC is in the past in the test browser's time zone (New York) at any hour;
+    // one day back is still "today" there between midnight and 5am UTC.
+    const yesterday = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
     await page.goto("/tasks");
     await quickAdd(page, `Late task ${yesterday}`);
     await synced(page);
