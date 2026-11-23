@@ -253,7 +253,7 @@ test("getting-started checklist ticks itself off and can be dismissed", async ({
   // Tomorrow, so the test does not depend on how much of today's working hours are left.
   await quickAdd(page, "Write the quarterly report, high priority");
   await card.getByRole("link", { name: "Open planner" }).click();
-  await page.getByRole("button", { name: "Tomorrow" }).click();
+  await page.getByRole("tab", { name: "Tomorrow", exact: true }).click();
   await page.getByRole("button", { name: /^Apply/ }).click();
   await synced(page);
   await page.goto("/");

@@ -1,6 +1,6 @@
 # Testing report
 
-**Latest full run: 14 November 2026**, after the portfolio work (landing page, demo mode, onboarding). Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
+**Latest full run: 24 November 2026**, during public-release preparation. Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -19,6 +19,15 @@ The one lint warning is informational: React Compiler skips optimising the habit
 `npm audit` including development tools reports 12 moderate advisories, all in the ESLint TypeScript chain, which never ships. No dependency was added in the release polish.
 
 **Your data:** all testing used throwaway databases (`data/e2e-test.db`, plus review and debug copies that were deleted afterwards). `data/taskflow.db` was never opened; its timestamp is unchanged from 7 November.
+
+### 24 November run
+
+TypeScript, lint (0 errors, 1 warning), 152 of 152 unit tests, the production build and the production dependency audit (0 vulnerabilities) passed. The browser suite had 159 passes and 3 failures, all the same test:
+
+- **The getting-started test failed on all three engines.** It clicked the planner's "Tomorrow" switch as a button, but the switch is a tab. On 14 November it passed only because the run happened in the New York evening, when the planner shows a separate "Plan tomorrow" button that matched by accident. The test now selects the tab; it then passed 9 of 9 (three repeats on each engine). Test bug, not an app bug.
+- **No other intermittent failures** in this run. The WebKit board-drag test, which failed once on 14 November and passed on rerun, passed first time.
+
+The demo test now also checks that the demo password is absent from the HTML and every script of `/welcome`, `/demo` and `/login`.
 
 ### 14 November run
 
