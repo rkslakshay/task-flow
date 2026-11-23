@@ -8,8 +8,47 @@ It costs nothing to run. There are no paid services, no AI APIs, no trackers and
 
 ![The TaskFlow dashboard, signed in as a demo account](portfolio/screenshots/03-dashboard.png)
 
+## Why it was built
+
+Planning a day usually means switching between a to-do list, a calendar, a habit tracker and a timer, none of which know about the others. The all-in-one alternatives tend to be subscription cloud services that hold your data. TaskFlow is an attempt to do the joined-up version with three constraints: it must cost nothing to run, keep data on the user's own machine, and never claim more than it does (its "smart" features are explainable rules, not AI). It is a personal portfolio project; the design decisions and trade-offs are written up in [PORTFOLIO_CASE_STUDY.md](PORTFOLIO_CASE_STUDY.md).
+
+## Highlights
+
+- **Tasks that understand plain English:** "Call the bank tomorrow at 10am, high priority" becomes a dated, timed, high-priority task. Subtasks, checklists, labels, estimates, recurrence and reminders.
+- **Plan, schedule and do in one place:** month/week/day calendar and a Kanban board with drag and drop (mouse, touch and keyboard), plus a Day Planner that fits your work into your working hours and explains each choice.
+- **Focus, habits and goals:** Pomodoro and custom focus sessions linked to tasks, daily and weekly habits with streaks, goals with milestones.
+- **Analytics from your own activity:** completion trends, streaks, on-time rate, estimate accuracy, focus time and habit consistency.
+- **Local-first and offline:** an installable PWA with an offline copy in the browser; changes queue on the device and sync to a local SQLite database.
+- **Accounts done carefully:** scrypt-hashed passwords, hashed session tokens in HttpOnly cookies, per-user data isolation, recovery keys instead of email.
+- **Tested across browsers:** unit and integration tests, and Playwright end-to-end tests on Chromium, Firefox and WebKit with automated accessibility checks.
+
+## Quick start
+
+With [Node.js](https://nodejs.org) 20.9 or newer, in the project folder:
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm run db:seed
+```
+
+```bash
+npm start
+```
+
+Then open <http://localhost:3000> and choose **Explore the demo**. The `db:seed` step is optional; it creates five demo accounts (see [Demo accounts](#demo-accounts)).
+
 ## Contents
 
+- [Why it was built](#why-it-was-built)
+- [Highlights](#highlights)
+- [Quick start](#quick-start)
 - [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Architecture in brief](#architecture-in-brief)
@@ -60,7 +99,7 @@ Details, diagrams and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 You need [Node.js](https://nodejs.org) 20.9 or newer (free). Nothing else: no database server, accounts, API keys or `.env` file.
 
-1. Open a terminal in the TaskFlow folder.
+1. Clone or download this repository and open a terminal in its folder.
 2. Install the dependencies (first time, and after updates):
 
    ```bash
@@ -109,7 +148,7 @@ Then open <http://localhost:3000/demo> (or click **Explore the demo** on the lan
 
 - **One click, local only.** The demo page and the list under the sign-in form open an account without a password, but only in *local demo mode*: by default, when the app is opened on the computer it runs on (`localhost`, `127.0.0.1` or `::1`). The shared password is not shown on any page.
 - **Choosing deliberately.** Set `TASKFLOW_DEMO_MODE=on` to offer one-click demo sign-in on any address (a public demo server), or `TASKFLOW_DEMO_MODE=off` to turn it off. If you put TaskFlow behind a reverse proxy, set it explicitly, because a proxy may forward requests as `localhost`.
-- **Password sign-in** also works: every demo account uses `taskflow-demo`. Treat these accounts as public.
+- **Password sign-in** also works: every demo account uses `taskflow-demo`. This is a **demo-only** password, published on purpose; the accounts hold generated sample data. Never put real information in them, and never reuse that password anywhere else.
 - **Separate data.** Each account sees only its own records. Opening a demo account first signs out and clears what this browser cached, and the account menu has *Switch demo account* to go back to the picker.
 - **Resetting.** Running `npm run db:seed` again recreates all five from scratch. It never touches any other account, and nothing about the demo appears on an install where it was never run.
 

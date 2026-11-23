@@ -84,6 +84,15 @@ test("after seeding, every persona opens with one click and sees only its own da
   await expect(page.getByTestId("demo-personas").locator(":scope > li")).toHaveCount(5);
   await expect(page.locator("body")).not.toContainText(DEMO_PASSWORD);
 
+  // Nor is it anywhere in the HTML or scripts the public pages send to the browser.
+  for (const path of ["/welcome", "/demo", "/login"]) {
+    const html = await (await page.request.get(path)).text();
+    expect(html, path).not.toContain(DEMO_PASSWORD);
+    const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+    expect(scripts.length, path).toBeGreaterThan(0);
+    for (const src of scripts) expect(await (await page.request.get(src)).text(), src).not.toContain(DEMO_PASSWORD);
+  }
+
   const seen: { name: string; ids: Set<string> }[] = [];
   for (const account of DEMO_ACCOUNTS) {
     const ctx = await browser.newContext({ baseURL: "http://localhost:3100" });

@@ -41,3 +41,6 @@ Thumbs.db
 
 # Hosting tool folders
 .vercel/
+
+# Local Claude Code settings for this machine
+/.claude/
