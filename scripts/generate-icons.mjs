@@ -4,11 +4,11 @@ import { mkdirSync } from "node:fs";
 
 const mark = (scale) => `
   <g transform="translate(${256 - 256 * scale} ${256 - 256 * scale}) scale(${16 * scale})">
-    <path d="M8 11.5h16M8 16.5h9M8 21.5h5" stroke="#042f2a" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-    <path d="m18 21 2.4 2.4L25 18.8" fill="none" stroke="#042f2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 11.5h16M8 16.5h9M8 21.5h5" stroke="#fffaf2" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <path d="m18 21 2.4 2.4L25 18.8" fill="none" stroke="#fffaf2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>`;
 const svg = (size, { maskable }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="${maskable ? 0 : 112}" fill="#2dd4bf"/>${mark(maskable ? 0.72 : 1)}</svg>`;
+  <rect width="512" height="512" rx="${maskable ? 0 : 112}" fill="#a65d45"/>${mark(maskable ? 0.72 : 1)}</svg>`;
 
 mkdirSync("public/icons", { recursive: true });
 const browser = await chromium.launch();

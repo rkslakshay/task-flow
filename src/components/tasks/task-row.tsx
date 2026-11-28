@@ -28,9 +28,9 @@ export function TaskCheck({ task, className }: { task: Task; className?: string 
       }}
       // The visible ring stays small; ::before widens the target for fingers.
       className={cn("group/check relative flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all before:absolute before:-inset-2 before:content-[''] hover:scale-110", className)}
-      style={{ borderColor: done ? "var(--accent)" : color, background: done ? "var(--accent)" : `${color}14` }}
+      style={{ borderColor: done ? "var(--success-strong)" : color, background: done ? "var(--success-strong)" : `${color}14` }}
     >
-      <svg viewBox="0 0 12 12" className={cn("size-2.5 transition-opacity", done ? "opacity-100" : "opacity-0 group-hover/check:opacity-60")} fill="none" stroke={done ? "var(--accent-fg)" : color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 12 12" className={cn("size-2.5 transition-opacity", done ? "opacity-100" : "opacity-0 group-hover/check:opacity-60")} fill="none" stroke={done ? "var(--success-fg)" : color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="m2.5 6.5 2.4 2.4 4.6-5.3" />
       </svg>
     </button>

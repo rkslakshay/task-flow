@@ -134,11 +134,11 @@ test("labels and categories can be renamed and recoloured without losing assignm
   await rename.fill("new name");
   await rename.blur();
   await page.getByRole("button", { name: "Colour of new name" }).click();
-  await page.getByRole("button", { name: "Color #f472b6" }).last().click();
+  await page.getByRole("button", { name: "Color #b0646f" }).last().click();
   await page.keyboard.press("Escape");
   await synced(page);
   const d = await data(page);
-  expect(d.labels[0]).toMatchObject({ id: label, name: "new name", color: "#f472b6" });
+  expect(d.labels[0]).toMatchObject({ id: label, name: "new name", color: "#b0646f" });
   expect(d.tasks[0].labelIds).toEqual([label]);
 
   // In use, so deleting asks first and says what happens.

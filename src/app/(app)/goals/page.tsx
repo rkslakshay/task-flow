@@ -45,7 +45,7 @@ function GoalCard({ goal }: { goal: Goal }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-medium">{goal.title}</h2>
-            {goal.status === "achieved" && <Badge color="#34d399"><Trophy className="size-3" /> Achieved</Badge>}
+            {goal.status === "achieved" && <Badge color="#78815b"><Trophy className="size-3" /> Achieved</Badge>}
             {goal.status === "dropped" && <Badge>Dropped</Badge>}
           </div>
           {goal.description && <p className="mt-0.5 text-[13px] text-muted">{goal.description}</p>}

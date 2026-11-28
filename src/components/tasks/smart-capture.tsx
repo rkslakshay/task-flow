@@ -15,12 +15,12 @@ const NONE = "__none";
 
 function ParsedPreview({ parsed }: { parsed: ParsedTask }) {
   const chips = [
-    parsed.dueAt && { icon: <CalendarClock />, text: formatDue({ dueAt: parsed.dueAt, timed: parsed.timed }), color: "#60a5fa" },
+    parsed.dueAt && { icon: <CalendarClock />, text: formatDue({ dueAt: parsed.dueAt, timed: parsed.timed }), color: "#5f7a86" },
     parsed.priority !== null && { icon: <Flag />, text: `${priorityMeta(parsed.priority).label} priority`, color: priorityMeta(parsed.priority).color },
-    parsed.estimateMinutes && { icon: <Clock />, text: formatMinutes(parsed.estimateMinutes), color: "#a78bfa" },
-    parsed.recurrence && { icon: <Repeat />, text: describeRecurrence(parsed.recurrence), color: "#2dd4bf" },
-    parsed.projectName && { icon: <Folder />, text: parsed.projectName, color: "#fb923c" },
-    ...parsed.labelNames.map((l) => ({ icon: <Hash />, text: l, color: "#f472b6" })),
+    parsed.estimateMinutes && { icon: <Clock />, text: formatMinutes(parsed.estimateMinutes), color: "#7d6280" },
+    parsed.recurrence && { icon: <Repeat />, text: describeRecurrence(parsed.recurrence), color: "#78815b" },
+    parsed.projectName && { icon: <Folder />, text: parsed.projectName, color: "#a65d45" },
+    ...parsed.labelNames.map((l) => ({ icon: <Hash />, text: l, color: "#b0646f" })),
   ].filter((c): c is { icon: React.JSX.Element; text: string; color: string } => !!c);
   if (!chips.length) return null;
   return (

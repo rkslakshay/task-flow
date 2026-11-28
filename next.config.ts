@@ -8,6 +8,9 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // Optional separate build folder, so a second build (e.g. for tests) never replaces the files
+  // under an app that is already running from .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: ["@libsql/client", "libsql"],
   poweredByHeader: false,
   // Migrations are read at runtime, so serverless bundles must include them.

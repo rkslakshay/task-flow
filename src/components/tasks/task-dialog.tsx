@@ -333,7 +333,7 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
 
       {showSuggestion && (
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-xs text-muted">
-          <Lightbulb className="size-3.5 shrink-0 text-amber-400" />
+          <Lightbulb className="size-3.5 shrink-0 text-warning" />
           <span className="min-w-0 flex-1">Suggested priority: {priorityMeta(suggestion.priority).label} ({suggestion.reasons.join(", ")})</span>
           <Button size="sm" onClick={() => updateTask(task.id, { priority: suggestion.priority })}>Apply</Button>
         </div>

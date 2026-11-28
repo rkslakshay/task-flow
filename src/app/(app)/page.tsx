@@ -90,7 +90,7 @@ export default function Dashboard() {
         </div>
         {m.streak.current > 0 && (
           <span className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
-            <Flame className="size-3.5 text-orange-400" /> {m.streak.current}-day streak
+            <Flame className="size-3.5 text-accent" /> {m.streak.current}-day streak
           </span>
         )}
       </header>
@@ -172,7 +172,7 @@ export default function Dashboard() {
                         <span className="block truncate text-[13px]">{h.name}</span>
                         <span className="block text-xs text-faint">{done ? "Done today" : openToday ? "Open" : `${s.thisWeek}/${h.weeklyTarget} this week`}</span>
                       </span>
-                      <span className="tabular flex items-center gap-1 text-xs text-muted"><Flame className="size-3 text-orange-400" />{s.current}</span>
+                      <span className="tabular flex items-center gap-1 text-xs text-muted"><Flame className="size-3 text-accent" />{s.current}</span>
                     </button>
                   </li>
                 );

@@ -281,7 +281,7 @@ test.describe("projects", () => {
     await page.getByRole("button", { name: "Create your first project" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Website");
-    await dialog.getByRole("button", { name: "Color #60a5fa" }).click();
+    await dialog.getByRole("button", { name: "Color #5f7a86" }).click();
     await dialog.getByRole("button", { name: "Create project" }).click();
     await page.getByTestId("project-card").filter({ hasText: "Website" }).click();
     await expect(page.getByRole("heading", { name: "Website" })).toBeVisible();
@@ -531,9 +531,10 @@ test.describe("notifications, search, settings", () => {
   test("theme, preferences and profile persist; passwords change", async ({ page }) => {
     const { email, password } = await registerUser(page);
     await page.goto("/settings");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.getByRole("button", { name: "light" }).click();
+    // Warm Cream (light) is the default; switching to dark must stick.
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.getByRole("button", { name: "dark" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.getByRole("button", { name: "Rose" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-accent", "rose");
     await page.getByLabel("Name").first().fill("Renamed Person");
@@ -542,7 +543,7 @@ test.describe("notifications, search, settings", () => {
     await page.getByRole("option", { name: "Sunday" }).click();
     await synced(page);
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.getByLabel("Name").first()).toHaveValue("Renamed Person");
     await expect(page.getByRole("combobox", { name: "Week starts on" })).toContainText("Sunday");
 

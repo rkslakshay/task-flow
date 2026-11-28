@@ -29,7 +29,7 @@ function Avatar({ account, size = "md" }: { account: DemoAccount; size?: "sm" | 
   return (
     <span
       aria-hidden="true"
-      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-[#0b0c0e]", size === "md" ? "size-11 text-sm" : "size-8 text-[11px]")}
+      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-on-color", size === "md" ? "size-11 text-sm" : "size-8 text-[11px]")}
       style={{ background: account.color }}
     >
       {initials(account.name)}

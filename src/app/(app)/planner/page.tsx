@@ -92,8 +92,8 @@ export default function PlannerPage() {
             </div>
           )}
           {plan.overloaded && (
-            <div role="status" data-testid="overload-warning" className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[13px]">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
+            <div role="status" data-testid="overload-warning" className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-[13px]">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               <div>
                 <p className="font-medium">This day is overloaded</p>
                 <p className="text-muted">About {formatMinutes(plan.overloadMinutes)} of work due by then will not fit. Move something below, or reduce what you commit to.</p>
@@ -107,7 +107,7 @@ export default function PlannerPage() {
               action={suggested.length > 0 ? <Button size="sm" variant="primary" disabled={!chosenCount} onClick={apply}><CalendarCheck /> Apply {chosenCount}</Button> : undefined}
             />
             <div className="px-4 pb-2">
-              <Progress value={loadPct} color={loadPct > 100 ? "#f43f5e" : undefined} label="Planned time as a share of capacity" />
+              <Progress value={loadPct} color={loadPct > 100 ? "var(--danger)" : undefined} label="Planned time as a share of capacity" />
             </div>
             {plan.slots.length ? (
               <ol className="divide-y divide-line pb-1" data-testid="plan-slots">
@@ -166,7 +166,7 @@ export default function PlannerPage() {
                     {d.count ? `${formatMinutes(d.minutes)}, ${d.count}` : <CheckCircle2 className="size-3" />}
                   </span>
                 </div>
-                <Progress value={(d.minutes / d.capacity) * 100} color={d.overloaded ? "#f59e0b" : undefined} label={`Load on ${d.day}`} />
+                <Progress value={(d.minutes / d.capacity) * 100} color={d.overloaded ? "var(--warning)" : undefined} label={`Load on ${d.day}`} />
               </li>
             ))}
           </ul>

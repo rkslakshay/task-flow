@@ -10,6 +10,6 @@ const config = [
       "@next/next/no-location-assign-relative-destination": "off",
     },
   },
-  { ignores: [".next/**", "node_modules/**", "public/sw.js", "drizzle/**", "test-results/**", "playwright-report/**", "next-env.d.ts"] },
+  { ignores: [".next/**", ".next-*/**", "node_modules/**", "public/sw.js", "drizzle/**", "test-results/**", "playwright-report/**", "next-env.d.ts"] },
 ];
 export default config;

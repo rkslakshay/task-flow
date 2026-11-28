@@ -278,7 +278,7 @@ export function applyCommand(d: AppData, c: Command): AppData {
       };
     }
     case "project.create":
-      return { ...d, projects: [...d.projects, { description: "", color: "#2dd4bf", icon: "folder", deadline: null, archivedAt: null, ...c.data }] };
+      return { ...d, projects: [...d.projects, { description: "", color: "#a65d45", icon: "folder", deadline: null, archivedAt: null, ...c.data }] };
     case "project.update":
       return { ...d, projects: patchById(d.projects, c.id, c.patch) };
     case "project.delete":
@@ -303,7 +303,7 @@ export function applyCommand(d: AppData, c: Command): AppData {
     case "habit.create":
       return {
         ...d,
-        habits: [...d.habits, { description: "", color: "#2dd4bf", icon: "repeat", frequency: "daily", weeklyTarget: 1, reminderTime: null, archivedAt: null, ...c.data }],
+        habits: [...d.habits, { description: "", color: "#a65d45", icon: "repeat", frequency: "daily", weeklyTarget: 1, reminderTime: null, archivedAt: null, ...c.data }],
       };
     case "habit.update":
       return { ...d, habits: patchById(d.habits, c.id, c.patch) };
@@ -318,7 +318,7 @@ export function applyCommand(d: AppData, c: Command): AppData {
     case "goal.create":
       return {
         ...d,
-        goals: [...d.goals, { description: "", targetDate: null, color: "#2dd4bf", status: "active", projectIds: [], milestones: [], ...c.data }],
+        goals: [...d.goals, { description: "", targetDate: null, color: "#a65d45", status: "active", projectIds: [], milestones: [], ...c.data }],
       };
     case "goal.update":
       return { ...d, goals: patchById(d.goals, c.id, c.patch) };

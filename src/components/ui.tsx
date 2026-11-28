@@ -43,7 +43,7 @@ export function Field({ label, error, hint, children, className, group }: { labe
 
 export function Card({ className, children, ...props }: ComponentProps<"div">) {
   return (
-    <div className={cn("card-sheen rounded-xl border border-line", className)} {...props}>
+    <div className={cn("card-sheen rounded-xl border border-line shadow-card", className)} {...props}>
       {children}
     </div>
   );
@@ -65,7 +65,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   return (
     <header className="relative mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-[28px] leading-tight font-normal tracking-[-0.01em]">{title}</h1>
         {subtitle ? <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -88,7 +88,7 @@ export function Progress({ value, color, className, label }: { value: number; co
   const v = Math.max(0, Math.min(100, value));
   return (
     <div role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label} className={cn("h-1.5 overflow-hidden rounded-full bg-surface-3", className)}>
-      <div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${v}%`, background: color ?? "var(--accent)" }} />
+      <div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: `${v}%`, background: color ?? "var(--success-strong)" }} />
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
-        <RDialog.Overlay className="anim-overlay fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+        <RDialog.Overlay className="anim-overlay fixed inset-0 z-50 bg-[rgb(36_37_31/0.5)] backdrop-blur-[2px]" />
         <RDialog.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           // Focus the dialog itself rather than ringing its close button; a child with autoFocus still wins.
@@ -235,7 +235,7 @@ export function Select({ value, onValueChange, options, placeholder, className, 
 export function Switch({ checked, onCheckedChange, label }: { checked: boolean; onCheckedChange: (v: boolean) => void; label: string }) {
   return (
     <RSwitch.Root aria-label={label} checked={checked} onCheckedChange={onCheckedChange} className="relative h-5 w-9 shrink-0 rounded-full bg-surface-3 transition-colors data-[state=checked]:bg-accent">
-      <RSwitch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
+      <RSwitch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-surface shadow transition-transform data-[state=checked]:translate-x-[18px]" />
     </RSwitch.Root>
   );
 }

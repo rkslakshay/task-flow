@@ -37,7 +37,7 @@ function Legend({ series }: { series: Series[] }) {
     <ul className="mb-1 flex flex-wrap gap-3 px-1 text-xs text-muted">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
-          <span className="size-2 rounded-sm" style={{ background: s.color ?? "var(--accent)" }} />
+          <span className="size-2 rounded-sm" style={{ background: s.color ?? SERIES_1 }} />
           {s.name}
         </li>
       ))}
@@ -89,7 +89,7 @@ export function BarsChart({ data, xKey, series, height = 200, caption, unit, gri
             <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} />
             <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip unit={unit} />} />
             {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color ?? "var(--accent)"} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+              <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color ?? SERIES_1} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
             ))}
           </BarChart>
         </ResponsiveContainer>
@@ -111,7 +111,7 @@ export function LinesChart({ data, xKey, series, height = 200, caption, unit }: 
             <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} />
             <Tooltip cursor={{ stroke: "var(--border-strong)" }} content={<ChartTooltip unit={unit} />} />
             {series.map((s) => (
-              <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color ?? "var(--accent)"} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--surface)" }} isAnimationActive={false} />
+              <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color ?? SERIES_1} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--surface)" }} isAnimationActive={false} />
             ))}
           </LineChart>
         </ResponsiveContainer>
@@ -156,7 +156,7 @@ export function ProgressRing({ value, size = 76, stroke = 7, label }: { value: n
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="var(--accent)"
+        stroke="var(--success-strong)"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={c}

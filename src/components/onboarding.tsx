@@ -71,7 +71,7 @@ export function GetStarted() {
       <ol className="grid grid-cols-1 gap-1 sm:grid-cols-2">
         {steps.map((s) => (
           <li key={s.id} data-done={s.done || undefined} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5", s === next && "bg-surface-2")}>
-            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border", s.done ? "border-accent bg-accent text-accent-fg" : "border-line-strong text-faint")} aria-hidden="true">
+            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border", s.done ? "border-success-strong bg-success-strong text-success-fg" : "border-line-strong text-faint")} aria-hidden="true">
               {s.done ? <Check className="size-3.5" strokeWidth={3} /> : <s.icon className="size-3.5" />}
             </span>
             <span className="min-w-0 flex-1">

@@ -14,11 +14,11 @@ import { at, browserZone, format } from "@/lib/dates";
 import { PALETTE, PRIORITIES, type Settings } from "@/lib/types";
 
 const ACCENTS: { id: Settings["accent"]; color: string; label: string }[] = [
-  { id: "mint", color: "#2dd4bf", label: "Mint" },
-  { id: "iris", color: "#a5a6f6", label: "Iris" },
-  { id: "ember", color: "#fb923c", label: "Ember" },
-  { id: "rose", color: "#fb7185", label: "Rose" },
-  { id: "sky", color: "#7dd3fc", label: "Sky" },
+  { id: "mint", color: "#a65d45", label: "Terracotta" },
+  { id: "iris", color: "#78815b", label: "Olive" },
+  { id: "ember", color: "#b08a3e", label: "Ochre" },
+  { id: "rose", color: "#b0646f", label: "Rose" },
+  { id: "sky", color: "#5f7a86", label: "Slate" },
 ];
 
 const setSetting = (patch: Partial<Settings>) => dispatch({ type: "settings.update", settings: patch });

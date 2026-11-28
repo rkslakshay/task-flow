@@ -53,7 +53,7 @@ export function CommandPalette() {
   return (
     <RDialog.Root open={open} onOpenChange={(v) => { setOpen(v); if (!v) setQuery(""); }}>
       <RDialog.Portal>
-        <RDialog.Overlay className="anim-overlay fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+        <RDialog.Overlay className="anim-overlay fixed inset-0 z-50 bg-[rgb(36_37_31/0.5)] backdrop-blur-[2px]" />
         <RDialog.Content aria-describedby={undefined} className="anim-in fixed top-[8dvh] left-1/2 z-50 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-float focus:outline-none sm:top-[14dvh]">
           <RDialog.Title className="sr-only">Command palette</RDialog.Title>
           <Command label="Command palette" loop>

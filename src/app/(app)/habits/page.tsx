@@ -1,6 +1,7 @@
 "use client";
 
 import { Archive, ChevronLeft, ChevronRight, Flame, MoreHorizontal, Pencil, Plus, Repeat, Trash2, Trophy } from "lucide-react";
+import { readableOn } from "@/components/styles";
 import { useMemo, useState } from "react";
 import { HabitDialog } from "@/components/forms";
 import { EntityIcon } from "@/components/icons";
@@ -45,7 +46,7 @@ function HabitCalendar({ habit, logs, weekStart }: { habit: Habit; logs: HabitLo
               aria-pressed={done}
               onClick={() => toggle(habit.id, d, !done)}
               className={cn("tabular aspect-square rounded-md text-[11px] transition-colors", d.slice(0, 7) !== month && "opacity-35", future ? "cursor-default text-faint" : "hover:ring-1 hover:ring-line-strong", !done && "bg-surface-2/60 text-muted", d === today && "ring-1 ring-ink/40")}
-              style={done ? { background: habit.color, color: "#0b0c0e" } : undefined}
+              style={done ? { background: habit.color, color: readableOn(habit.color) } : undefined}
             >
               {Number(d.slice(8))}
             </button>
@@ -71,7 +72,7 @@ function HabitCard({ habit, logs, weekStart, selected, onSelect }: { habit: Habi
           <h3 className="truncate text-[13px] font-medium"><button type="button" aria-label={`Show calendar for ${habit.name}`} className="max-w-full truncate text-left" onClick={(e) => { e.stopPropagation(); onSelect(); }}>{habit.name}</button></h3>
           <p className="text-xs text-faint">{habit.frequency === "daily" ? "Every day" : `${s.thisWeek} of ${habit.weeklyTarget} this week`}</p>
         </div>
-        <span className="tabular flex items-center gap-1 text-[13px] font-medium" aria-label={`Current streak ${s.current} ${s.unit}`}><Flame className="size-3.5 text-orange-400" />{s.current}</span>
+        <span className="tabular flex items-center gap-1 text-[13px] font-medium" aria-label={`Current streak ${s.current} ${s.unit}`}><Flame className="size-3.5 text-accent" />{s.current}</span>
         <Menu>
           <MenuTrigger asChild><Button size="iconSm" variant="ghost" aria-label={`Actions for ${habit.name}`} onClick={(e) => e.stopPropagation()}><MoreHorizontal /></Button></MenuTrigger>
           <MenuContent onClick={(e) => e.stopPropagation()}>

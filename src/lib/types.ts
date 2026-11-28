@@ -3,23 +3,24 @@ export type Status = "todo" | "in_progress" | "in_review" | "done";
 export type Priority = 0 | 1 | 2 | 3 | 4;
 
 export const STATUSES: { id: Status; label: string; color: string }[] = [
-  { id: "todo", label: "To Do", color: "#94a3b8" },
-  { id: "in_progress", label: "In Progress", color: "#60a5fa" },
-  { id: "in_review", label: "In Review", color: "#c084fc" },
-  { id: "done", label: "Completed", color: "#34d399" },
+  { id: "todo", label: "To Do", color: "#8e806c" },
+  { id: "in_progress", label: "In Progress", color: "#b08a3e" },
+  { id: "in_review", label: "In Review", color: "#7d6280" },
+  { id: "done", label: "Completed", color: "#78815b" },
 ];
 
 export const PRIORITIES: { id: Priority; label: string; color: string }[] = [
-  { id: 4, label: "Urgent", color: "#f43f5e" },
-  { id: 3, label: "High", color: "#fb923c" },
-  { id: 2, label: "Medium", color: "#facc15" },
-  { id: 1, label: "Low", color: "#60a5fa" },
-  { id: 0, label: "None", color: "#71717a" },
+  { id: 4, label: "Urgent", color: "#a8382e" },
+  { id: 3, label: "High", color: "#c06a3e" },
+  { id: 2, label: "Medium", color: "#b08a3e" },
+  { id: 1, label: "Low", color: "#5f7a86" },
+  { id: 0, label: "None", color: "#8e806c" },
 ];
 
 export const priorityMeta = (p: number) => PRIORITIES.find((x) => x.id === p) ?? PRIORITIES[4];
 
-export const PALETTE = ["#2dd4bf", "#60a5fa", "#a78bfa", "#f472b6", "#fb7185", "#fb923c", "#facc15", "#a3e635", "#94a3b8"];
+/** Vintage Earth colours for projects, habits, goals and labels: terracotta, olive, ochre, slate, rose clay, sage, brick, plum, stone. */
+export const PALETTE = ["#a65d45", "#78815b", "#b08a3e", "#5f7a86", "#b0646f", "#8a9a7b", "#8c4a3a", "#7d6280", "#8e806c"];
 
 export type Recurrence = {
   freq: "daily" | "weekly" | "monthly" | "yearly";
@@ -153,7 +154,8 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "dark",
+  // Warm Cream (light) is the Vintage Earth default; "mint" is the Terracotta accent.
+  theme: "light",
   accent: "mint",
   timezone: "UTC",
   weekStart: 1,

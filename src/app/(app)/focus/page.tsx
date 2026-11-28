@@ -23,7 +23,7 @@ function TimerDial() {
   const fraction = planned ? left / planned : 0;
   const R = 112;
   const C = 2 * Math.PI * R;
-  const color = mode === "work" ? "var(--accent)" : "#7dd3fc";
+  const color = mode === "work" ? "var(--accent)" : "var(--break)";
   return (
     <div className="relative mx-auto size-64">
       <svg viewBox="0 0 256 256" className="size-full -rotate-90" aria-hidden="true">
@@ -104,7 +104,7 @@ export default function FocusPage() {
           <ul className="divide-y divide-line pb-1" data-testid="focus-history">
             {history.map((s) => (
               <li key={s.id} className="flex items-center gap-3 px-4 py-2 text-[13px]">
-                <span className={cn("size-1.5 shrink-0 rounded-full", s.completed ? "bg-accent" : "bg-faint")} title={s.completed ? "Completed" : "Ended early"} />
+                <span className={cn("size-1.5 shrink-0 rounded-full", s.completed ? "bg-success-strong" : "bg-faint")} title={s.completed ? "Completed" : "Ended early"} />
                 <span className="min-w-0 flex-1 truncate">{taskTitle(s.taskId) ?? (s.kind === "custom" ? "Custom session" : "Pomodoro")}</span>
                 <span className="tabular shrink-0 text-xs text-muted">{formatMinutes(s.actualSeconds / 60)}</span>
                 <span className="tabular hidden shrink-0 text-xs text-faint sm:inline">{format(at(s.startedAt), "MMM d, h:mm a")}</span>

@@ -21,20 +21,20 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b0c0e" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#24251f" },
+    { media: "(prefers-color-scheme: light)", color: "#f4ebdd" },
   ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-// Runs before first paint so the saved theme never flashes. Dark is the default.
-const themeScript = `(function(){try{var t=localStorage.getItem('tf-theme')||'dark';var a=localStorage.getItem('tf-accent')||'mint';if(t==='system'){t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}var e=document.documentElement;e.dataset.theme=t;e.dataset.accent=a}catch(_){document.documentElement.dataset.theme='dark'}})()`;
+// Runs before first paint so the saved theme never flashes. Light (Warm Cream) is the default.
+const themeScript = `(function(){try{var t=localStorage.getItem('tf-theme')||'light';var a=localStorage.getItem('tf-accent')||'mint';if(t==='system'){t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}var e=document.documentElement;e.dataset.theme=t;e.dataset.accent=a}catch(_){document.documentElement.dataset.theme='light'}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" data-accent="mint" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable}`}>
+    <html lang="en" data-theme="light" data-accent="mint" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

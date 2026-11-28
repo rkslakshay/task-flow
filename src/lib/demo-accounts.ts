@@ -20,7 +20,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "aisha@demo.taskflow.test",
     name: "Aisha Khan",
     persona: "Student",
-    color: "#60a5fa",
+    color: "#c4a37a",
     summary: "Balancing a database course, a final year project and café shifts.",
     highlights: [
       { label: "Focus history linked to coursework", href: "/focus" },
@@ -32,7 +32,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "ben@demo.taskflow.test",
     name: "Ben Carter",
     persona: "Software developer",
-    color: "#2dd4bf",
+    color: "#a3ad7c",
     summary: "Shipping version 2.0 of a mobile app while reviewing his team's code.",
     highlights: [
       { label: "A release board with work in review", href: "/board" },
@@ -44,7 +44,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "chloe@demo.taskflow.test",
     name: "Chloe Martin",
     persona: "Freelance designer",
-    color: "#f472b6",
+    color: "#d29a86",
     summary: "Running a bakery rebrand, her portfolio and the business admin.",
     highlights: [
       { label: "Client deadlines across the month", href: "/calendar" },
@@ -56,7 +56,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "daniel@demo.taskflow.test",
     name: "Daniel Okafor",
     persona: "Team lead",
-    color: "#fb923c",
+    color: "#d6bfa3",
     summary: "Planning next quarter, hiring two engineers and running 1:1s.",
     highlights: [
       { label: "A full day for the Day Planner to fit", href: "/planner" },
@@ -68,7 +68,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: "elena@demo.taskflow.test",
     name: "Elena Rossi",
     persona: "Fitness and home life",
-    color: "#a78bfa",
+    color: "#b7a6b8",
     summary: "Training for a marathon, renovating a kitchen and learning Spanish.",
     highlights: [
       { label: "Four habits with long streaks", href: "/habits" },

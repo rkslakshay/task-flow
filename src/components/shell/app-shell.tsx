@@ -152,7 +152,7 @@ function NavLink({ item, collapsed, badge, onNavigate }: { item: NavItem; collap
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
-        active ? "bg-surface-3 font-medium text-ink" : "text-muted hover:bg-surface-2 hover:text-ink",
+        active ? "relative bg-surface-3 font-medium text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-accent-strong" : "text-muted hover:bg-surface-2 hover:text-ink",
         collapsed && "justify-center px-0",
       )}
     >
@@ -251,7 +251,7 @@ function FocusPill() {
   return (
     <div className="flex h-8 items-center gap-0.5 rounded-lg border border-line bg-surface-2 pr-0.5 pl-2">
       <Link href="/focus" className="flex items-center gap-1.5 text-xs">
-        <Timer className={cn("size-3.5", mode === "work" ? "text-accent" : "text-sky-400")} />
+        <Timer className={cn("size-3.5", mode === "work" ? "text-accent" : "text-break")} />
         <span className="tabular font-medium">{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</span>
       </Link>
       <Button variant="ghost" size="iconSm" aria-label={running ? "Pause timer" : "Resume timer"} onClick={() => (running ? useFocus.getState().pause() : useFocus.getState().start())}>

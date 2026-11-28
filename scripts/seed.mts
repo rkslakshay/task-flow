@@ -35,9 +35,9 @@ const PERSONAS: Persona[] = [
   {
     email: "aisha@demo.taskflow.test",
     projects: [
-      { name: "Database course", description: "Coursework and exam preparation.", color: "#60a5fa", icon: "graduation", deadline: 12 },
-      { name: "Final year project", description: "Study planner app for the dissertation.", color: "#a78bfa", icon: "code", deadline: 40 },
-      { name: "Part-time job", description: "Shifts at the campus café.", color: "#fb923c", icon: "coffee" },
+      { name: "Database course", description: "Coursework and exam preparation.", color: "#5f7a86", icon: "graduation", deadline: 12 },
+      { name: "Final year project", description: "Study planner app for the dissertation.", color: "#7d6280", icon: "code", deadline: 40 },
+      { name: "Part-time job", description: "Shifts at the campus café.", color: "#a65d45", icon: "coffee" },
     ],
     labels: ["exam", "reading"],
     tasks: [
@@ -54,9 +54,9 @@ const PERSONAS: Persona[] = [
     ],
     history: ["Submit lab report", "Revise lecture slides", "Group project meeting", "Practice SQL queries", "Read research paper", "Pay phone bill", "Café shift", "Email tutor"],
     habits: [
-      { name: "Study 2 hours", icon: "book", color: "#60a5fa", reminder: "18:00", rate: 0.75 },
-      { name: "Sleep before midnight", icon: "bed", color: "#a78bfa", rate: 0.55 },
-      { name: "Gym", icon: "dumbbell", color: "#fb923c", weekly: 3, rate: 0.4 },
+      { name: "Study 2 hours", icon: "book", color: "#5f7a86", reminder: "18:00", rate: 0.75 },
+      { name: "Sleep before midnight", icon: "bed", color: "#7d6280", rate: 0.55 },
+      { name: "Gym", icon: "dumbbell", color: "#a65d45", weekly: 3, rate: 0.4 },
     ],
     focusSessions: 30,
     goal: { title: "Graduate with first-class honours", description: "Strong exam results and a polished dissertation.", days: 160, project: 1, milestones: ["Pick a dissertation topic", "Finish literature review", "Build the prototype", "Write up and submit"], done: 1 },
@@ -64,9 +64,9 @@ const PERSONAS: Persona[] = [
   {
     email: "ben@demo.taskflow.test",
     projects: [
-      { name: "Mobile app 2.0", description: "Next major release of the customer app.", color: "#2dd4bf", icon: "rocket", deadline: 18 },
-      { name: "Code reviews", description: "Reviews and team support.", color: "#60a5fa", icon: "code" },
-      { name: "Home", description: "", color: "#fb923c", icon: "home" },
+      { name: "Mobile app 2.0", description: "Next major release of the customer app.", color: "#78815b", icon: "rocket", deadline: 18 },
+      { name: "Code reviews", description: "Reviews and team support.", color: "#5f7a86", icon: "code" },
+      { name: "Home", description: "", color: "#a65d45", icon: "home" },
     ],
     labels: ["deep work", "bug"],
     tasks: [
@@ -83,9 +83,9 @@ const PERSONAS: Persona[] = [
     ],
     history: ["Merge feature branch", "Fix flaky test", "Write API docs", "Pair on search bug", "Update dependencies", "Deploy hotfix", "Groceries", "Refactor auth module"],
     habits: [
-      { name: "Run 5 km", icon: "leaf", color: "#2dd4bf", weekly: 3, rate: 0.45 },
-      { name: "No screens after 10pm", icon: "bed", color: "#a78bfa", rate: 0.5 },
-      { name: "Read 20 minutes", icon: "book", color: "#60a5fa", reminder: "21:30", rate: 0.65 },
+      { name: "Run 5 km", icon: "leaf", color: "#78815b", weekly: 3, rate: 0.45 },
+      { name: "No screens after 10pm", icon: "bed", color: "#7d6280", rate: 0.5 },
+      { name: "Read 20 minutes", icon: "book", color: "#5f7a86", reminder: "21:30", rate: 0.65 },
     ],
     focusSessions: 40,
     goal: { title: "Ship Mobile app 2.0", description: "Release to both stores with crash-free rate above 99.5%.", days: 30, project: 0, milestones: ["Feature freeze", "Beta with 50 users", "Fix top beta issues", "Store release"], done: 1 },
@@ -93,9 +93,9 @@ const PERSONAS: Persona[] = [
   {
     email: "chloe@demo.taskflow.test",
     projects: [
-      { name: "Bakery rebrand", description: "Logo, packaging and menu for Crumb & Co.", color: "#f472b6", icon: "palette", deadline: 9 },
-      { name: "Portfolio refresh", description: "New case studies for the website.", color: "#a78bfa", icon: "star", deadline: 35 },
-      { name: "Business admin", description: "Invoices, taxes and bookkeeping.", color: "#facc15", icon: "briefcase" },
+      { name: "Bakery rebrand", description: "Logo, packaging and menu for Crumb & Co.", color: "#b0646f", icon: "palette", deadline: 9 },
+      { name: "Portfolio refresh", description: "New case studies for the website.", color: "#7d6280", icon: "star", deadline: 35 },
+      { name: "Business admin", description: "Invoices, taxes and bookkeeping.", color: "#b08a3e", icon: "briefcase" },
     ],
     labels: ["client", "admin"],
     tasks: [
@@ -112,8 +112,8 @@ const PERSONAS: Persona[] = [
     ],
     history: ["Moodboard for cafe", "Logo revisions", "Send proposal", "Chase late payment", "Export brand guide", "Client call", "Sketching session", "Update rate card"],
     habits: [
-      { name: "Sketch daily", icon: "pen", color: "#f472b6", reminder: "08:30", rate: 0.7 },
-      { name: "Yoga", icon: "heart", color: "#a78bfa", weekly: 3, rate: 0.5 },
+      { name: "Sketch daily", icon: "pen", color: "#b0646f", reminder: "08:30", rate: 0.7 },
+      { name: "Yoga", icon: "heart", color: "#7d6280", weekly: 3, rate: 0.5 },
     ],
     focusSessions: 34,
     goal: { title: "Grow the studio to 4 retainer clients", description: "Steady monthly income from long-term clients.", days: 120, project: 1, milestones: ["Refresh portfolio", "Publish 3 case studies", "Pitch 10 businesses", "Sign 4 retainers"], done: 1 },
@@ -121,9 +121,9 @@ const PERSONAS: Persona[] = [
   {
     email: "daniel@demo.taskflow.test",
     projects: [
-      { name: "Q4 planning", description: "Roadmap and budget for next quarter.", color: "#fb923c", icon: "target", deadline: 14 },
-      { name: "Hiring", description: "Two backend engineers.", color: "#60a5fa", icon: "briefcase", deadline: 30 },
-      { name: "Team health", description: "1:1s, feedback and morale.", color: "#2dd4bf", icon: "heart" },
+      { name: "Q4 planning", description: "Roadmap and budget for next quarter.", color: "#a65d45", icon: "target", deadline: 14 },
+      { name: "Hiring", description: "Two backend engineers.", color: "#5f7a86", icon: "briefcase", deadline: 30 },
+      { name: "Team health", description: "1:1s, feedback and morale.", color: "#78815b", icon: "heart" },
     ],
     labels: ["meeting", "decision"],
     tasks: [
@@ -140,9 +140,9 @@ const PERSONAS: Persona[] = [
     ],
     history: ["1:1 with Priya", "Sprint retrospective", "Review hiring pipeline", "Approve expenses", "Stakeholder update", "Read candidate CVs", "Plan offsite", "Team lunch"],
     habits: [
-      { name: "Inbox zero by 5pm", icon: "star", color: "#fb923c", reminder: "16:30", rate: 0.6 },
-      { name: "Walk at lunch", icon: "leaf", color: "#2dd4bf", rate: 0.65 },
-      { name: "Journal", icon: "pen", color: "#a78bfa", weekly: 4, rate: 0.5 },
+      { name: "Inbox zero by 5pm", icon: "star", color: "#a65d45", reminder: "16:30", rate: 0.6 },
+      { name: "Walk at lunch", icon: "leaf", color: "#78815b", rate: 0.65 },
+      { name: "Journal", icon: "pen", color: "#7d6280", weekly: 4, rate: 0.5 },
     ],
     focusSessions: 20,
     goal: { title: "Grow the team to 8 engineers", description: "Hire well and keep the team healthy.", days: 90, project: 1, milestones: ["Approve headcount", "Publish roles", "Interview 15 candidates", "Two offers accepted"], done: 2 },
@@ -150,9 +150,9 @@ const PERSONAS: Persona[] = [
   {
     email: "elena@demo.taskflow.test",
     projects: [
-      { name: "Marathon training", description: "Spring city marathon, sub 4 hours.", color: "#a78bfa", icon: "dumbbell", deadline: 60 },
-      { name: "Kitchen renovation", description: "New worktops, paint and lighting.", color: "#fb923c", icon: "home", deadline: 25 },
-      { name: "Learn Spanish", description: "Conversational level by summer.", color: "#facc15", icon: "book" },
+      { name: "Marathon training", description: "Spring city marathon, sub 4 hours.", color: "#7d6280", icon: "dumbbell", deadline: 60 },
+      { name: "Kitchen renovation", description: "New worktops, paint and lighting.", color: "#a65d45", icon: "home", deadline: 25 },
+      { name: "Learn Spanish", description: "Conversational level by summer.", color: "#b08a3e", icon: "book" },
     ],
     labels: ["errand", "health"],
     tasks: [
@@ -169,10 +169,10 @@ const PERSONAS: Persona[] = [
     ],
     history: ["Easy run 8 km", "Interval session", "Measure the kitchen", "Spanish homework", "Stretching routine", "Grocery shopping", "Clear out cupboards", "Hill repeats"],
     habits: [
-      { name: "Stretch 10 minutes", icon: "heart", color: "#a78bfa", reminder: "07:30", rate: 0.8 },
-      { name: "Drink 2 litres of water", icon: "droplet", color: "#60a5fa", rate: 0.7 },
-      { name: "Duolingo", icon: "brain", color: "#facc15", rate: 0.85 },
-      { name: "Strength training", icon: "dumbbell", color: "#fb923c", weekly: 2, rate: 0.45 },
+      { name: "Stretch 10 minutes", icon: "heart", color: "#7d6280", reminder: "07:30", rate: 0.8 },
+      { name: "Drink 2 litres of water", icon: "droplet", color: "#5f7a86", rate: 0.7 },
+      { name: "Duolingo", icon: "brain", color: "#b08a3e", rate: 0.85 },
+      { name: "Strength training", icon: "dumbbell", color: "#a65d45", weekly: 2, rate: 0.45 },
     ],
     focusSessions: 16,
     goal: { title: "Run a marathon under 4 hours", description: "Spring city marathon.", days: 60, project: 0, milestones: ["Run 10 km without stopping", "Half marathon", "30 km long run", "Race day"], done: 2 },
@@ -211,7 +211,7 @@ function commandsFor(p: Persona, rand: () => number): Command[] {
     cmds.push({ type: "project.create", data: { id: projectIds[i], name: pr.name, description: pr.description, color: pr.color, icon: pr.icon, deadline: pr.deadline ? key(pr.deadline) : null, createdAt: iso(-60) } }),
   );
   const labelIds = p.labels.map(() => id());
-  p.labels.forEach((name, i) => cmds.push({ type: "label.create", data: { id: labelIds[i], name, color: i ? "#f472b6" : "#a78bfa" } }));
+  p.labels.forEach((name, i) => cmds.push({ type: "label.create", data: { id: labelIds[i], name, color: i ? "#b0646f" : "#7d6280" } }));
 
   const task = (title: string, extra: Record<string, unknown>, created = -7, taskId = id()): Command =>
     ({ type: "task.create", data: { id: taskId, title, createdAt: iso(created), position: Date.now() + rand() * 1000, ...extra } }) as Command;

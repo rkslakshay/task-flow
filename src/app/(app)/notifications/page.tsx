@@ -11,7 +11,7 @@ import { at, format } from "@/lib/dates";
 import type { AppNotification, NotificationType } from "@/lib/types";
 
 const ICON: Record<NotificationType, React.ReactNode> = {
-  reminder: <AlarmClock className="text-sky-400" />,
+  reminder: <AlarmClock className="text-info" />,
   overdue: <AlertTriangle className="text-danger" />,
   habit: <Repeat className="text-accent" />,
   focus: <Timer className="text-accent" />,
