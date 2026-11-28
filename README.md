@@ -61,6 +61,7 @@ Then open <http://localhost:3000> and choose **Explore the demo**. The `db:seed`
 - [Zero-cost by design](#zero-cost-by-design)
 - [Commands](#commands)
 - [Documentation](#documentation)
+- [Licence](#licence)
 
 ## Screenshots
 
@@ -289,3 +290,7 @@ TaskFlow needs Node.js and nothing else: no database server, no API keys, no `.e
 - [TESTING_REPORT.md](TESTING_REPORT.md): what is tested and the latest results
 - [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md): product-quality audit, what was fixed, what to build next and what not to
 - [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): phases and possible next steps
+
+## Licence
+
+TaskFlow is released under the [MIT Licence](LICENSE). Copyright (c) 2026 Lakshay Sharma.
