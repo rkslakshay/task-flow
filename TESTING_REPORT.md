@@ -1,6 +1,6 @@
 # Testing report
 
-**Latest full run: 24 November 2026**, during public-release preparation. Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
+**Latest full run: 29 November 2026**, final release check after the Vintage Earth redesign. Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -19,6 +19,10 @@ The one lint warning is informational: React Compiler skips optimising the habit
 `npm audit` including development tools reports 12 moderate advisories, all in the ESLint TypeScript chain, which never ships. No dependency was added in the release polish.
 
 **Your data:** all testing used throwaway databases (`data/e2e-test.db`, plus review and debug copies that were deleted afterwards). `data/taskflow.db` was never opened; its timestamp is unchanged from 7 November.
+
+### 29 November run
+
+Final check of the release branch, including the Vintage Earth redesign. Clean on the first run: TypeScript, lint (0 errors, 1 warning), 152 of 152 unit tests, the production build, the production dependency audit (0 vulnerabilities), and **162 of 162 browser tests** (Chromium desktop 81, Chromium phone 13, Firefox 34, WebKit 34) with no retries or flaky results. The build used a separate output folder (`NEXT_DIST_DIR=.next-qa`) so an app already running from `.next` was not disturbed.
 
 ### 24 November run
 
