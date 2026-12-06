@@ -62,7 +62,7 @@ export default async function DemoPage() {
           <div className="mx-auto max-w-2xl text-center">
             <p className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface/70 px-3 py-1 text-xs text-muted">
               <FlaskConical className="size-3.5 text-accent" aria-hidden="true" />
-              Local demo mode
+              Shared, read-only demo
             </p>
             <h1 className="mt-5 text-balance text-[32px] font-semibold leading-tight tracking-tight sm:text-[42px]">Pick someone to be for a while</h1>
             <p className="mt-4 text-[15px] leading-relaxed text-muted">
@@ -94,9 +94,12 @@ export default async function DemoPage() {
                     You are signed in as <span className="text-ink">{user.name}</span>. Opening a demo account signs you out first.
                   </p>
                 )}
+                <p data-testid="demo-shared-notice" className="mx-auto mb-6 max-w-2xl rounded-lg border border-line bg-surface px-4 py-2.5 text-center text-[13px] text-muted">
+                  These five personas hold example data and are <span className="text-ink">shared and read-only</span>: explore every screen, but changes can&apos;t be saved to them. Each persona only ever sees its own data. To create and manage your own tasks, <Link href="/login" className="text-ink underline underline-offset-2">sign in to your own account</Link>.
+                </p>
                 <DemoPicker accounts={accounts} />
                 <p className="mx-auto mt-8 max-w-2xl text-center text-xs leading-relaxed text-faint">
-                  Changes you make are saved to that demo account. Run <Code>npm run db:seed</Code> to reset all five. To come back here from inside the app, open the account menu and choose “Switch demo account”.
+                  Nothing you do in a demo account is saved, so every visitor sees the same example data. To come back here from inside the app, choose “Switch persona” in the banner or “Switch demo account” in the account menu.
                 </p>
               </>
             )}

@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { toast } from "sonner";
-import { dispatch, getData } from "./store";
+import { dispatch, getData, isReadOnly } from "./store";
 import { newId, nowIso, updateTask } from "./actions";
 import { deliver, playChime } from "./notify";
 
@@ -57,6 +57,8 @@ function save(s: Persisted) {
 
 function recordSession(s: Persisted, endedAtMs: number, actualSeconds: number, completed: boolean) {
   if (s.mode !== "work" || actualSeconds < 60) return;
+  // A read-only demo account: the timer runs as a preview, and nothing is queued to save.
+  if (isReadOnly()) return;
   const startedAt = s.startedAt ?? new Date(endedAtMs - actualSeconds * 1000).toISOString();
   dispatch({
     type: "focus.create",
@@ -180,7 +182,8 @@ export const useFocus = create<FocusState>((set, get) => {
       playChime();
       const title = wasWork ? "Focus session complete" : "Break is over";
       const body = wasWork ? "Nice work. Time for a break." : "Ready for the next session?";
-      toast.success(title, { description: body });
+      if (wasWork && isReadOnly()) toast.info(title, { description: "This shared demo account doesn't save focus sessions." });
+      else toast.success(title, { description: body });
       if (settings?.notifyFocus) {
         deliver({ type: "focus", title, body, href: "/focus", dedupeKey: `focus:${endedAt}` });
       }

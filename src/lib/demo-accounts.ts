@@ -37,7 +37,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     highlights: [
       { label: "A release board with work in review", href: "/board" },
       { label: "Twelve weeks of completion trends", href: "/analytics" },
-      { label: "An overdue bug to reschedule", href: "/planner" },
+      { label: "An overdue bug flagged in the Day Planner", href: "/planner" },
     ],
   },
   {
@@ -48,7 +48,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     summary: "Running a bakery rebrand, her portfolio and the business admin.",
     highlights: [
       { label: "Client deadlines across the month", href: "/calendar" },
-      { label: "Unscheduled work to drag onto the calendar", href: "/calendar" },
+      { label: "Unscheduled work waiting beside the calendar", href: "/calendar" },
       { label: "Project progress for three clients", href: "/projects" },
     ],
   },
@@ -79,3 +79,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
 ];
 
 export const isDemoEmail = (email: string) => DEMO_ACCOUNTS.some((a) => a.email === email.trim().toLowerCase());
+
+/** Every demo address lives here. Nobody can register or move an account into it. */
+export const DEMO_EMAIL_DOMAIN = "demo.taskflow.test";
+export const isReservedDemoAddress = (email: string) => email.trim().toLowerCase().endsWith(`@${DEMO_EMAIL_DOMAIN}`);

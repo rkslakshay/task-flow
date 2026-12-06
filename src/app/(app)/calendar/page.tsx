@@ -1,11 +1,12 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, rectIntersection, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { CalendarOff, ChevronLeft, ChevronRight, Flag, GripVertical, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cn, Empty, PageHeader, Segmented, Select } from "@/components/ui";
 import { updateTask } from "@/lib/client/actions";
-import { useData } from "@/lib/client/store";
+import { useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { addDaysKey, allDayIso, anchorDay, at, dueDay, format, formatMinutes, fromKey, isoAt, isOverdue, todayKey, weekStartKey } from "@/lib/dates";
 import { minutesOf } from "@/lib/planner";
@@ -18,8 +19,13 @@ const ANY = "__any";
 
 const color = (t: Task, projects: { id: string; color: string }[]) => projects.find((p) => p.id === t.projectId)?.color ?? priorityMeta(t.priority).color;
 
+/** A read-only demo account can open calendar items but never drag them: no listeners, no grab cursor. */
+const NO_SENSORS: ReturnType<typeof useSensors> = [];
+
 function Chip({ task, tint, showTime, overlay }: { task: Task; tint: string; showTime?: boolean; overlay?: boolean }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, disabled: overlay });
+  const readOnly = useReadOnly();
+  const fixed = overlay || readOnly;
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, disabled: fixed });
   const iso = task.startAt ?? task.dueAt;
   const done = task.status === "done";
   return (
@@ -31,10 +37,11 @@ function Chip({ task, tint, showTime, overlay }: { task: Task; tint: string; sho
         e.stopPropagation();
         useUI.getState().openTask(task.id);
       }}
-      className={cn("no-callout flex w-full cursor-grab touch-manipulation items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] leading-4 select-none active:cursor-grabbing", isDragging && "opacity-30", done && "text-muted line-through", isOverdue(task) && "ring-1 ring-danger/60")}
+      data-draggable={!fixed}
+      className={cn("no-callout flex w-full touch-manipulation items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] leading-4 select-none", fixed ? "cursor-pointer" : "cursor-grab active:cursor-grabbing", isDragging && "opacity-30", done && "text-muted line-through", isOverdue(task) && "ring-1 ring-danger/60")}
       style={{ background: `${tint}26`, color: "var(--text)", borderLeft: `2px solid ${tint}` }}
-      {...(overlay ? {} : attributes)}
-      {...(overlay ? {} : listeners)}
+      {...(fixed ? {} : attributes)}
+      {...(fixed ? {} : listeners)}
     >
       {showTime && task.timed && iso ? <span className="tabular shrink-0 text-muted">{format(at(iso), "h:mma").toLowerCase()}</span> : null}
       <span className="truncate">{task.title}</span>
@@ -137,7 +144,9 @@ const dropUnderPointer: CollisionDetection = (args) => {
 };
 
 function TimedBlock({ task, tint, minutes: savedMinutes, column, columns }: { task: Task; tint: string; minutes: number; column: number; columns: number }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+  // Read-only: the block opens the task but can't be moved, and has no resize handle.
+  const readOnly = useReadOnly();
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, disabled: readOnly });
   // While resizing, the block follows the pointer; the estimate is saved on release.
   const [draft, setDraft] = useState<number | null>(null);
   const minutes = draft ?? savedMinutes;
@@ -173,14 +182,15 @@ function TimedBlock({ task, tint, minutes: savedMinutes, column, columns }: { ta
       ref={setNodeRef}
       type="button"
       data-testid="calendar-block"
-      className={cn("no-callout absolute inset-0 cursor-grab touch-manipulation overflow-hidden rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight select-none active:cursor-grabbing", task.status === "done" && "line-through opacity-50")}
+      data-draggable={!readOnly}
+      className={cn("no-callout absolute inset-0 touch-manipulation overflow-hidden rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight select-none", readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing", task.status === "done" && "line-through opacity-50")}
       style={{ background: `color-mix(in oklab, ${tint} 22%, var(--surface))`, borderLeft: `2px solid ${tint}` }}
       onClick={(e) => {
         e.stopPropagation();
         useUI.getState().openTask(task.id);
       }}
-      {...attributes}
-      {...listeners}
+      {...(readOnly ? {} : attributes)}
+      {...(readOnly ? {} : listeners)}
     >
       {minutes >= 40 ? (
         <>
@@ -196,7 +206,7 @@ function TimedBlock({ task, tint, minutes: savedMinutes, column, columns }: { ta
       )}
     </button>
       {/* Drag the bottom edge to change the length; arrow keys do the same in 15-minute steps. */}
-      <div
+      {!readOnly && <div
         role="slider"
         tabIndex={0}
         aria-label={`Length of ${task.title}`}
@@ -217,7 +227,7 @@ function TimedBlock({ task, tint, minutes: savedMinutes, column, columns }: { ta
           }
         }}
         className="absolute inset-x-1 bottom-0 h-2 cursor-ns-resize touch-none rounded-b-md hover:bg-ink/15 focus-visible:bg-accent/40"
-      />
+      />}
     </div>
   );
 }
@@ -331,13 +341,13 @@ function Unscheduled({ tasks, projects }: { tasks: Task[]; projects: { id: strin
     <Card>
       <div className="px-3 pt-3 pb-1.5">
         <h2 className="text-[13px] font-medium">Unscheduled</h2>
-        <p className="text-xs text-faint">Drag onto the calendar</p>
+        <p className="text-xs text-faint"><Writable fallback="Not yet scheduled (read-only demo)">Drag onto the calendar</Writable></p>
       </div>
       {tasks.length ? (
         <div className="max-h-[60dvh] space-y-1 overflow-y-auto px-2 pb-2">
           {tasks.slice(0, 50).map((t) => (
             <div key={t.id} className="flex items-center gap-1">
-              <GripVertical className="size-3 shrink-0 text-faint" />
+              <Writable><GripVertical className="size-3 shrink-0 text-faint" /></Writable>
               <div className="min-w-0 flex-1"><Chip task={t} tint={color(t, projects)} /></div>
             </div>
           ))}
@@ -358,6 +368,7 @@ export default function CalendarPage() {
   const [project, setProject] = useState(ANY);
   const [priority, setPriority] = useState(ANY);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const readOnly = useReadOnly();
 
   useEffect(() => {
     // Phones start on the view that fits them.
@@ -472,7 +483,7 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Calendar" actions={<Button variant="primary" className="sm:hidden" onClick={() => useUI.getState().openQuickAdd({ dueDay: anchor })}><Plus /> New</Button>} />
+      <PageHeader title="Calendar" actions={<Writable><Button variant="primary" className="sm:hidden" onClick={() => useUI.getState().openQuickAdd({ dueDay: anchor })}><Plus /> New</Button></Writable>} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" aria-label="Previous" onClick={() => move(-1)}><ChevronLeft /></Button>
@@ -487,7 +498,7 @@ export default function CalendarPage() {
         </div>
       </div>
       {/* Gentle edge scrolling: the default races past the intended time slot. */}
-      <DndContext sensors={sensors} collisionDetection={dropUnderPointer} autoScroll={{ acceleration: 2, threshold: { x: 0.1, y: 0.1 } }} onDragStart={({ active: a }: DragStartEvent) => setActiveId(String(a.id))} onDragEnd={onEnd} onDragCancel={() => setActiveId(null)}>
+      <DndContext sensors={readOnly ? NO_SENSORS : sensors} collisionDetection={dropUnderPointer} autoScroll={{ acceleration: 2, threshold: { x: 0.1, y: 0.1 } }} onDragStart={({ active: a }: DragStartEvent) => setActiveId(String(a.id))} onDragEnd={onEnd} onDragCancel={() => setActiveId(null)}>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem]">
           <div className="min-w-0">
             {view === "month" ? (

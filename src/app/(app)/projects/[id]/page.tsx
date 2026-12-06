@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { Archive, ArchiveRestore, ArrowLeft, CalendarClock, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -47,8 +48,8 @@ export default function ProjectPage() {
         </div>
         <div className="flex items-center gap-2">
           <Segmented value={view} onChange={setView} options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }]} />
-          <Button variant="primary" onClick={() => useUI.getState().openQuickAdd({ projectId: project.id })}><Plus /> Task</Button>
-          <Menu>
+          <Writable><Button variant="primary" onClick={() => useUI.getState().openQuickAdd({ projectId: project.id })}><Plus /> Task</Button></Writable>
+          <Writable><Menu>
             <MenuTrigger asChild><Button size="icon" aria-label="Project actions"><MoreHorizontal /></Button></MenuTrigger>
             <MenuContent>
               <MenuItem onSelect={() => setEditing(true)}><Pencil /> Edit</MenuItem>
@@ -60,7 +61,7 @@ export default function ProjectPage() {
               <MenuSeparator />
               <MenuItem danger onSelect={() => setConfirm(true)}><Trash2 /> Delete</MenuItem>
             </MenuContent>
-          </Menu>
+          </Menu></Writable>
         </div>
       </header>
       <Card className="mb-4 px-4 py-3">

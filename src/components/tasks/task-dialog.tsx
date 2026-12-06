@@ -1,13 +1,14 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { Archive, ArchiveRestore, Check, ChevronRight, Copy, Lightbulb, Plus, Tag, Timer, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Checkbox, cn, Confirm, Dialog, Field, Input, Popover, PopoverContent, PopoverTrigger, Select, Textarea } from "@/components/ui";
 import { addSubtask, archiveTasks, deleteTasks, duplicateTask, ensureLabelCommand, newId, restoreTasks, setStatus, updateTask } from "@/lib/client/actions";
 import { useFocus } from "@/lib/client/focus-store";
-import { dispatch, useData } from "@/lib/client/store";
-import { useUI } from "@/lib/client/ui-store";
+import { dispatch, useData, useReadOnly } from "@/lib/client/store";
+import { takeTaskReturnFocus, useUI } from "@/lib/client/ui-store";
 import { suggestPriority } from "@/lib/assistant";
 import { allDayIso, combine, inputDate, inputTime, todayKey } from "@/lib/dates";
 import { describeRecurrence } from "@/lib/recurrence";
@@ -157,7 +158,7 @@ function CategoryField({ task, categories }: { task: Task; categories: { id: str
           onValueChange={(v) => updateTask(task.id, { categoryId: v === NONE ? null : v })}
           options={[{ value: NONE, label: "No category" }, ...categories.map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
         />
-        <Popover open={open} onOpenChange={setOpen}>
+        <Writable><Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button size="icon" aria-label="New category"><Plus /></Button>
           </PopoverTrigger>
@@ -167,7 +168,7 @@ function CategoryField({ task, categories }: { task: Task; categories: { id: str
               <Button type="submit" size="icon" aria-label="Create category" disabled={!name.trim()}><Check /></Button>
             </form>
           </PopoverContent>
-        </Popover>
+        </Popover></Writable>
       </div>
     </Field>
   );
@@ -192,7 +193,8 @@ function LabelsField({ task }: { task: Task }) {
           const l = labels.find((x) => x.id === id);
           return l ? <Badge key={id} color={l.color}>{l.name}</Badge> : null;
         })}
-        <Popover>
+        {/* Read-only accounts see the labels themselves, or "No labels", never an edit control. */}
+        <Writable fallback={task.labelIds.length ? null : <span className="text-[13px] text-faint">No labels</span>}><Popover>
           <PopoverTrigger asChild>
             <Button size="sm" variant="ghost"><Tag /> {task.labelIds.length ? "Edit" : "Add label"}</Button>
           </PopoverTrigger>
@@ -212,7 +214,7 @@ function LabelsField({ task }: { task: Task }) {
               {!labels.length && <p className="px-2 py-1 text-xs text-faint">No labels yet</p>}
             </div>
           </PopoverContent>
-        </Popover>
+        </Popover></Writable>
       </div>
     </Field>
   );
@@ -247,10 +249,16 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
   const categories = useData((d) => d.categories);
   const subtasks = subtasksOf(allTasks, task.id);
   const [confirm, setConfirm] = useState(false);
+  // A shared demo account: every detail stays readable, nothing can be changed, and no action
+  // that would change data is offered. Viewing controls (More options, subtasks) still work.
+  const readOnly = useReadOnly();
+  // Read-only fields read as plain values rather than as greyed-out inputs: no border, fill or
+  // dropdown chevron, full-contrast text. Only ever applied to a read-only account.
+  const viewOnly = readOnly ? "[&_:is(button,input):disabled]:cursor-default [&_:is(button,input):disabled]:border-transparent [&_:is(button,input):disabled]:bg-transparent [&_:is(button,input):disabled]:shadow-none [&_[role=combobox]:disabled>span[aria-hidden]]:hidden" : "";
   const title = useDraft(task.title, (v) => { if (v.trim()) updateTask(task.id, { title: v.trim() }); }, { required: true });
   const description = useDraft(task.description, (v) => updateTask(task.id, { description: v }));
   const suggestion = task.status !== "done" ? suggestPriority(task, todayKey()) : null;
-  const showSuggestion = suggestion && suggestion.priority > task.priority;
+  const showSuggestion = !readOnly && suggestion && suggestion.priority > task.priority;
 
   // "More options" opens by itself when any field inside it is in use, and otherwise
   // remembers how the user last left it.
@@ -294,15 +302,15 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-2.5">
-        <TaskCheck task={task} className="mt-2.5" />
-        <Textarea aria-label="Task title" rows={1} maxLength={500} className="min-h-0 resize-none border-transparent bg-transparent px-1.5 text-base font-medium [field-sizing:content] hover:border-line" {...title} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+        <fieldset disabled={readOnly} className="contents"><TaskCheck task={task} className="mt-2.5" /></fieldset>
+        <Textarea readOnly={readOnly} aria-label="Task title" rows={1} maxLength={500} className="min-h-0 resize-none border-transparent bg-transparent px-1.5 text-base font-medium [field-sizing:content] hover:border-line" {...title} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
       </div>
       {task.parentId && (
         <Button size="sm" variant="ghost" onClick={() => useUI.getState().openTask(task.parentId)}>Back to parent task</Button>
       )}
-      <Textarea aria-label="Description" placeholder="Add details, links or notes" {...description} />
+      <Textarea readOnly={readOnly} aria-label="Description" placeholder={readOnly ? "No description" : "Add details, links or notes"} className={readOnly ? "cursor-default resize-none border-transparent bg-transparent" : undefined} {...description} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <fieldset disabled={readOnly} className={cn("grid min-w-0 grid-cols-2 gap-3", viewOnly)}>
         <Field label="Status">
           <Select
             ariaLabel="Status"
@@ -329,7 +337,7 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
         </Field>
         {/* Full width on phones: a date and a time need more room than half a sheet. */}
         <DateTimeField className="col-span-2 sm:col-span-1" label="Due" iso={task.dueAt} timed={task.timed} onChange={(d, t) => setDates("dueAt", d, t)} />
-      </div>
+      </fieldset>
 
       {showSuggestion && (
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-xs text-muted">
@@ -339,7 +347,7 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
         </div>
       )}
 
-      <LabelsField task={task} />
+      <fieldset disabled={readOnly} className={cn("min-w-0", viewOnly)}><LabelsField task={task} /></fieldset>
 
       {/* Less-used fields wait behind one click, so the common case stays short. */}
       <section aria-label="More options">
@@ -354,7 +362,7 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
           {!moreOpen && moreSummary && <span className="truncate font-normal text-faint">· {moreSummary}</span>}
         </button>
         {moreOpen && (
-          <div className="anim-in mt-3 space-y-4">
+          <fieldset disabled={readOnly} className={cn("anim-in mt-3 min-w-0 space-y-4", viewOnly)}>
       <CategoryField task={task} categories={categories} />
       <DateTimeField label="Start" iso={task.startAt} timed={task.timed} onChange={(d, t) => setDates("startAt", d, t)} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -378,7 +386,7 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
         </Field>
       </div>
       <RecurrenceField task={task} />
-          </div>
+          </fieldset>
         )}
       </section>
 
@@ -387,13 +395,13 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
         <ul className="space-y-px">
           {subtasks.map((s) => (
             <li key={s.id} className="group flex items-center gap-2 rounded-md py-1 hover:bg-surface-2/60">
-              <TaskCheck task={s} className="ml-0.5 size-4" />
+              <fieldset disabled={readOnly} className="contents"><TaskCheck task={s} className="ml-0.5 size-4" /></fieldset>
               <button type="button" onClick={() => useUI.getState().openTask(s.id)} className={cn("min-w-0 flex-1 truncate text-left text-[13px]", s.status === "done" && "text-faint line-through")}>{s.title}</button>
-              <Button size="iconSm" variant="ghost" aria-label={`Delete subtask ${s.title}`} className="opacity-60 group-hover:opacity-100" onClick={() => deleteTasks([s.id])}><X /></Button>
+              {!readOnly && <Button size="iconSm" variant="ghost" aria-label={`Delete subtask ${s.title}`} className="opacity-60 group-hover:opacity-100" onClick={() => deleteTasks([s.id])}><X /></Button>}
             </li>
           ))}
         </ul>
-        {!task.parentId && <AddLine label="Add subtask" placeholder="Add a subtask" onAdd={(v) => addSubtask(task, v)} />}
+        {!task.parentId && !readOnly && <AddLine label="Add subtask" placeholder="Add a subtask" onAdd={(v) => addSubtask(task, v)} />}
       </section>
 
       <section aria-label="Checklist">
@@ -401,28 +409,34 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
         <ul className="space-y-px">
           {task.checklist.map((c) => (
             <li key={c.id} className="group flex items-center gap-2 rounded-md py-1 hover:bg-surface-2/60">
-              <Checkbox className="ml-0.5" checked={c.done} label={c.text} onCheckedChange={(v) => updateTask(task.id, { checklist: task.checklist.map((x) => (x.id === c.id ? { ...x, done: v } : x)) })} />
+              <fieldset disabled={readOnly} className="contents"><Checkbox className="ml-0.5" checked={c.done} label={c.text} onCheckedChange={(v) => updateTask(task.id, { checklist: task.checklist.map((x) => (x.id === c.id ? { ...x, done: v } : x)) })} /></fieldset>
               <span className={cn("min-w-0 flex-1 truncate text-[13px]", c.done && "text-faint line-through")}>{c.text}</span>
-              <Button size="iconSm" variant="ghost" aria-label={`Remove ${c.text}`} className="opacity-60 group-hover:opacity-100" onClick={() => updateTask(task.id, { checklist: task.checklist.filter((x) => x.id !== c.id) })}><X /></Button>
+              {!readOnly && <Button size="iconSm" variant="ghost" aria-label={`Remove ${c.text}`} className="opacity-60 group-hover:opacity-100" onClick={() => updateTask(task.id, { checklist: task.checklist.filter((x) => x.id !== c.id) })}><X /></Button>}
             </li>
           ))}
         </ul>
-        <AddLine label="Add checklist item" placeholder="Add an item" onAdd={(v) => updateTask(task.id, { checklist: [...task.checklist, { id: newId(), text: v, done: false }] })} />
+        {!readOnly && <AddLine label="Add checklist item" placeholder="Add an item" onAdd={(v) => updateTask(task.id, { checklist: [...task.checklist, { id: newId(), text: v, done: false }] })} />}
       </section>
 
       {/* Stays in view while the long form scrolls beneath it. */}
       <div className="sticky -bottom-5 -mx-5 flex flex-wrap gap-1.5 border-t border-line bg-surface px-5 py-3">
         {/* Icons alone on phones, so the bar stays one row; the names remain for screen readers. */}
         <Button size="sm" onClick={() => { useFocus.getState().setTask(task.id); close(); router.push("/focus"); }}><Timer /> <span className="max-[420px]:sr-only">Focus</span></Button>
-        <Button size="sm" onClick={() => { const id = duplicateTask(task); useUI.getState().openTask(id); }}><Copy /> <span className="max-[420px]:sr-only">Duplicate</span></Button>
-        {task.archivedAt ? (
-          <Button size="sm" onClick={() => restoreTasks([task.id])}><ArchiveRestore /> <span className="max-[420px]:sr-only">Restore</span></Button>
+        {readOnly ? (
+          <p className="ml-auto self-center text-xs text-muted">Read-only demo: nothing here can be changed.</p>
         ) : (
-          <Button size="sm" onClick={() => { archiveTasks([task.id]); close(); }}><Archive /> <span className="max-[420px]:sr-only">Archive</span></Button>
+          <>
+            <Button size="sm" onClick={() => { const id = duplicateTask(task); if (id) useUI.getState().openTask(id); }}><Copy /> <span className="max-[420px]:sr-only">Duplicate</span></Button>
+            {task.archivedAt ? (
+              <Button size="sm" onClick={() => restoreTasks([task.id])}><ArchiveRestore /> <span className="max-[420px]:sr-only">Restore</span></Button>
+            ) : (
+              <Button size="sm" onClick={() => { archiveTasks([task.id]); close(); }}><Archive /> <span className="max-[420px]:sr-only">Archive</span></Button>
+            )}
+            <Button size="sm" variant="danger" className="ml-auto" onClick={() => setConfirm(true)}><Trash2 /> <span className="max-[420px]:sr-only">Delete</span></Button>
+          </>
         )}
-        <Button size="sm" variant="danger" className="ml-auto" onClick={() => setConfirm(true)}><Trash2 /> <span className="max-[420px]:sr-only">Delete</span></Button>
       </div>
-      <Confirm open={confirm} onOpenChange={setConfirm} title="Delete this task?" body={`"${task.title}" and its subtasks will be permanently deleted.`} onConfirm={() => { deleteTasks([task.id]); close(); }} />
+      <Confirm open={confirm && !readOnly} onOpenChange={setConfirm} title="Delete this task?" body={`"${task.title}" and its subtasks will be permanently deleted.`} onConfirm={() => { deleteTasks([task.id]); close(); }} />
     </div>
   );
 }
@@ -430,12 +444,26 @@ function TaskEditor({ task, close }: { task: Task; close: () => void }) {
 export function TaskDialog() {
   const id = useUI((s) => s.taskId);
   const task = useData((d) => (id ? d.tasks.find((t) => t.id === id) : undefined));
+  const readOnly = useReadOnly();
+  // Back to whatever opened the task (its title, a menu item, a calendar chip). If that element
+  // is gone, for example because the task was just deleted, the main content takes focus instead
+  // of the page body, so keyboard users keep their place.
+  // Nothing recorded (opened from the keyboard row cursor, a link, or a notification): leave the
+  // default alone rather than pull focus somewhere new.
+  const restoreFocus = (event: Event) => {
+    const target = takeTaskReturnFocus();
+    if (!target) return;
+    event.preventDefault();
+    if (target.isConnected) target.focus({ preventScroll: true });
+    else document.getElementById("main")?.focus({ preventScroll: true });
+  };
   const close = () => {
     useUI.getState().openTask(null);
     if (location.search.includes("task=")) history.replaceState(null, "", location.pathname);
   };
   return (
-    <Dialog open={!!task} onOpenChange={(v) => { if (!v) close(); }} title={task?.parentId ? "Subtask" : "Task details"} description="Changes save automatically." className="sm:top-[6dvh] sm:max-h-[88dvh] sm:max-w-xl">
+    <Dialog open={!!task} onOpenChange={(v) => { if (!v) close(); }} title={task?.parentId ? "Subtask" : "Task details"} description={readOnly ? "Read-only: this shared demo account can't save changes." : "Changes save automatically."}
+      onCloseAutoFocus={restoreFocus} className="sm:top-[6dvh] sm:max-h-[88dvh] sm:max-w-xl">
       {task ? <TaskEditor key={task.id} task={task} close={close} /> : null}
     </Dialog>
   );

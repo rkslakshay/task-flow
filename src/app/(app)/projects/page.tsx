@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { CalendarClock, FolderKanban, Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -19,7 +20,7 @@ export default function ProjectsPage() {
   const today = todayKey();
   return (
     <>
-      <PageHeader title="Projects" subtitle="Group related work and watch it move." actions={<><Segmented value={view} onChange={setView} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }]} /><Button variant="primary" onClick={() => setCreating(true)}><Plus /> New project</Button></>} />
+      <PageHeader title="Projects" subtitle="Group related work and watch it move." actions={<><Segmented value={view} onChange={setView} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }]} /><Writable><Button variant="primary" onClick={() => setCreating(true)}><Plus /> New project</Button></Writable></>} />
       {list.length ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((p) => {
@@ -54,7 +55,7 @@ export default function ProjectsPage() {
         </div>
       ) : (
         <Card>
-          <Empty icon={<FolderKanban />} title={view === "active" ? "No projects yet" : "No archived projects"} body={view === "active" ? "Projects keep related tasks, deadlines and progress together." : undefined} action={view === "active" ? <Button variant="primary" onClick={() => setCreating(true)}>Create your first project</Button> : undefined} />
+          <Empty icon={<FolderKanban />} title={view === "active" ? "No projects yet" : "No archived projects"} body={view === "active" ? "Projects keep related tasks, deadlines and progress together." : undefined} action={view === "active" ? <Writable><Button variant="primary" onClick={() => setCreating(true)}>Create your first project</Button></Writable> : undefined} />
         </Card>
       )}
       <ProjectDialog open={creating} onOpenChange={setCreating} />

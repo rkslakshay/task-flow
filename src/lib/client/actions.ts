@@ -22,21 +22,30 @@ function createCommandFor(input: TaskInput, id = newId()): Command {
   return { type: "task.create", data: { ...rest, recurrence: recurrence ?? null, id, createdAt: nowIso() } } as Command;
 }
 
-export function createTask(input: TaskInput): string {
+/*
+ * Every helper here reports whether its change was actually applied (see dispatch). Success
+ * toasts and Undo offers are shown only then, so a refused change (a read-only demo account,
+ * invalid input) is never announced as done.
+ */
+
+/** The new task's id, or null when nothing was saved. */
+export function createTask(input: TaskInput): string | null {
   const id = newId();
-  dispatch(createCommandFor(input, id));
-  return id;
+  return dispatch(createCommandFor(input, id)) ? id : null;
 }
 
-export const updateTask = (id: string, patch: Partial<Task>) => {
-  dispatch({ type: "task.update", id, patch: patch as never, at: nowIso() });
-};
+export const updateTask = (id: string, patch: Partial<Task>): boolean => dispatch({ type: "task.update", id, patch: patch as never, at: nowIso() });
 
 const statusPatch = (status: Status): Partial<Task> => ({ status, completedAt: status === "done" ? nowIso() : null });
 
 /** Changes status, handling completion time and spawning the next instance of a recurring task. */
 export function setStatus(task: Task, status: Status, extra: Partial<Task> = {}): Task | null {
-  if (status === task.status && !Object.keys(extra).length) return null;
+  return applyStatus(task, status, extra).spawned;
+}
+
+/** setStatus, also saying whether the change was applied. */
+function applyStatus(task: Task, status: Status, extra: Partial<Task> = {}): { applied: boolean; spawned: Task | null } {
+  if (status === task.status && !Object.keys(extra).length) return { applied: false, spawned: null };
   const at = nowIso();
   const cmds: Command[] = [];
   let spawned: Task | null = null;
@@ -58,14 +67,14 @@ export function setStatus(task: Task, status: Status, extra: Partial<Task> = {})
   } else {
     cmds.push({ type: "task.update", id: task.id, patch: { ...(status !== task.status ? statusPatch(status) : {}), ...extra } as never, at });
   }
-  dispatch(...cmds);
-  return spawned;
+  const applied = dispatch(...cmds);
+  return { applied, spawned: applied ? spawned : null };
 }
 
 export function toggleDone(task: Task) {
   const status: Status = task.status === "done" ? "todo" : "done";
-  const spawned = setStatus(task, status);
-  if (status === "done") {
+  const { applied, spawned } = applyStatus(task, status);
+  if (applied && status === "done") {
     toast.success(spawned ? "Completed. Next occurrence scheduled." : "Task completed", {
       action: spawned
         ? undefined
@@ -77,7 +86,8 @@ export function toggleDone(task: Task) {
   }
 }
 
-export function duplicateTask(task: Task) {
+/** The copy's id, or null when nothing was saved. */
+export function duplicateTask(task: Task): string | null {
   const d = getData();
   const id = newId();
   const { id: _i, createdAt: _c, updatedAt: _u, completedAt: _d, archivedAt: _a, ...rest } = task;
@@ -90,14 +100,14 @@ export function duplicateTask(task: Task) {
     void [_si, _sc, _su, _sd, _sa];
     cmds.push(createCommandFor({ ...subRest, parentId: id, status: "todo" }));
   }
-  dispatch(...cmds);
+  if (!dispatch(...cmds)) return null;
   toast.success("Task duplicated");
   return id;
 }
 
 export function archiveTasks(ids: string[]) {
   const at = nowIso();
-  dispatch(...ids.map((id): Command => ({ type: "task.update", id, patch: { archivedAt: at }, at })));
+  if (!dispatch(...ids.map((id): Command => ({ type: "task.update", id, patch: { archivedAt: at }, at })))) return;
   toast.success(ids.length === 1 ? "Task archived" : `${ids.length} tasks archived`, {
     action: { label: "Undo", onClick: () => restoreTasks(ids) },
   });
@@ -144,7 +154,7 @@ export function deleteTasks(ids: string[]) {
   }
   // Deleting a parent removes its subtasks, so only the top-most selected tasks are sent.
   const roots = saved.filter((t) => ids.includes(t.id) && !(t.parentId && gone.has(t.parentId))).map((t) => t.id);
-  dispatch(...roots.map((id): Command => ({ type: "task.delete", id })));
+  if (!dispatch(...roots.map((id): Command => ({ type: "task.delete", id })))) return;
   toast.success(ids.length === 1 ? "Task deleted" : `${ids.length} tasks deleted`, {
     duration: 8000,
     action: { label: "Undo", onClick: () => dispatch(...ordered.map(recreateCommand)) },
@@ -153,10 +163,10 @@ export function deleteTasks(ids: string[]) {
 
 const colorFor = (s: string) => PALETTE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 
-export function createProject(input: Partial<Project> & { name: string }): string {
+/** The new project's id, or null when nothing was saved. */
+export function createProject(input: Partial<Project> & { name: string }): string | null {
   const id = newId();
-  dispatch({ type: "project.create", data: { ...input, id, createdAt: nowIso() } as never });
-  return id;
+  return dispatch({ type: "project.create", data: { ...input, id, createdAt: nowIso() } as never }) ? id : null;
 }
 
 /** Finds a label by name (case-insensitive), or prepares the command that creates it. */
@@ -167,8 +177,8 @@ export function ensureLabelCommand(name: string): { id: string; command?: Comman
   return { id, command: { type: "label.create", data: { id, name, color: colorFor(name) } } };
 }
 
-/** Saves a parsed quick-capture entry, resolving #project and @label names to real records. */
-export function createFromParsed(p: ParsedTask, overrides: Partial<Task> = {}): string {
+/** Saves a parsed quick-capture entry, resolving #project and @label names to real records. Null when nothing was saved. */
+export function createFromParsed(p: ParsedTask, overrides: Partial<Task> = {}): string | null {
   const d = getData();
   const cmds: Command[] = [];
   let projectId: string | null = overrides.projectId ?? null;
@@ -206,8 +216,7 @@ export function createFromParsed(p: ParsedTask, overrides: Partial<Task> = {}): 
       id,
     ),
   );
-  dispatch(...cmds);
-  return id;
+  return dispatch(...cmds) ? id : null;
 }
 
 export const dayIso = allDayIso;
@@ -232,7 +241,7 @@ export function rescheduleOverdue(day: string): number {
   const late = overdueTasks(getData().tasks);
   if (!late.length) return 0;
   const stamp = nowIso();
-  dispatch(
+  const applied = dispatch(
     ...late.map((t): Command => {
       const days = diffDaysKey(day, dueDay(t)!);
       const dueAt = shiftDays(t.dueAt, t.timed, days);
@@ -244,6 +253,7 @@ export function rescheduleOverdue(day: string): number {
       return { type: "task.update", id: t.id, patch: { dueAt, startAt: shiftDays(t.startAt, t.timed, days) }, at: stamp };
     }),
   );
+  if (!applied) return 0;
   toast.success(`${late.length} overdue task${late.length === 1 ? "" : "s"} rescheduled`, {
     duration: 8000,
     action: {

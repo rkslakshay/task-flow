@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb, schema as s } from "@/db";
+import { getDb, schema as s, TransientDbError, withDbRetry } from "@/db";
 import { changeEmailSchema, changePasswordSchema, confirmPasswordSchema, loginSchema, recoverSchema, registerSchema } from "@/lib/auth-schemas";
-import { assertSameOrigin, HttpError } from "@/lib/server/api";
+import { assertSameOrigin, errorBody, HttpError } from "@/lib/server/api";
+import { deleteAccount } from "@/lib/server/cascade";
 import {
   burnVerify,
-  checkThrottle,
   clearSessionCookie,
-  clearThrottle,
   createSession,
   deleteCurrentSession,
   getSessionUser,
@@ -16,14 +15,16 @@ import {
   hashToken,
   isSecureRequest,
   newRecoveryKey,
-  recordFailure,
   setSessionCookie,
   verifySecret,
   SESSION_COOKIE,
 } from "@/lib/server/auth";
 import { DEFAULT_SETTINGS } from "@/lib/types";
-import { isDemoEmail } from "@/lib/demo-accounts";
+import { DEMO_EMAIL_DOMAIN, isDemoEmail, isReservedDemoAddress } from "@/lib/demo-accounts";
+import { assertWritable } from "@/lib/server/read-only";
 import { demoModeEnabled } from "@/lib/server/demo-mode";
+import { accountLimit, addressLimit, claim, clearLimit, registerLimit, release } from "@/lib/server/rate-limit";
+import { inviteCodeMatches, registrationMode } from "@/lib/server/registration";
 import { isValidZone } from "@/lib/dates";
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
@@ -42,12 +43,29 @@ async function requireUser() {
   return user;
 }
 
+/** Shared demo accounts are used by many people, so nobody may lock the others out of one. */
+const assertNotDemo = assertWritable;
+
+/** Demo addresses are reserved, so an ordinary account can never become (or pose as) a shared one. */
+function assertNotReservedAddress(email: string) {
+  if (isReservedDemoAddress(email)) throw new HttpError(400, `Addresses at ${DEMO_EMAIL_DOMAIN} are reserved for the shared demo accounts.`);
+}
+
 type Handler = (req: Request, body: unknown) => Promise<Response>;
 
 const handlers: Record<string, Handler> = {
   async register(_req, raw) {
+    const mode = registrationMode();
+    if (mode === "closed") throw new HttpError(403, "New accounts are not being accepted here.");
     const body = registerSchema.parse(raw);
+    assertNotReservedAddress(body.email);
     const db = await getDb();
+    if (mode === "invite") {
+      // Every attempt counts, so invite codes can't be guessed and accounts can't be made in bulk.
+      // (Open registration only exists on a local install, where there is nothing to protect.)
+      if (!(await claim(db, registerLimit(_req)))) throw new HttpError(429, "Too many attempts. Please wait an hour and try again.");
+      if (!inviteCodeMatches(body.inviteCode)) throw new HttpError(403, "That invite code is not valid.");
+    }
     const existing = (await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, body.email)).limit(1))[0];
     if (existing) throw new HttpError(409, "An account with this email already exists");
     const recoveryKey = newRecoveryKey();
@@ -75,15 +93,20 @@ const handlers: Record<string, Handler> = {
   async login(req, raw) {
     const body = loginSchema.parse(raw);
     const db = await getDb();
-    const key = `login:${body.email}`;
-    if (!(await checkThrottle(db, key))) throw new HttpError(429, THROTTLED);
+    // Failures are limited per address and per account. Shared demo accounts have a public
+    // password, so they get no per-account lock that a stranger could trigger for everyone.
+    // Each attempt is claimed before the password is checked, so a burst of simultaneous
+    // guesses can't all slip past the limit; a successful sign-in gives its claim back.
+    const byAddress = addressLimit("login", req);
+    const byAccount = isDemoEmail(body.email) ? null : accountLimit("login", body.email);
+    const addressOk = await claim(db, byAddress);
+    const accountOk = byAccount ? await claim(db, byAccount) : true;
+    if (!addressOk || !accountOk) throw new HttpError(429, THROTTLED);
     const user = (await db.select().from(s.users).where(eq(s.users.email, body.email)).limit(1))[0];
     const ok = user ? await verifySecret(body.password, user.passwordHash) : (await burnVerify(body.password), false);
-    if (!user || !ok) {
-      await recordFailure(db, key);
-      throw new HttpError(401, "Incorrect email or password");
-    }
-    await clearThrottle(db, key);
+    if (!user || !ok) throw new HttpError(401, "Incorrect email or password");
+    await release(db, byAddress.key);
+    if (byAccount) await clearLimit(db, byAccount.key);
     await signIn(req, user.id);
     return NextResponse.json({ ok: true });
   },
@@ -110,21 +133,25 @@ const handlers: Record<string, Handler> = {
 
   async recover(req, raw) {
     const body = recoverSchema.parse(raw);
+    // A demo account's recovery key is random and never shown, but a reset would also lock every
+    // other visitor out, so it is refused outright.
+    assertNotDemo({ email: body.email });
     const db = await getDb();
-    const key = `recover:${body.email}`;
-    if (!(await checkThrottle(db, key))) throw new HttpError(429, THROTTLED);
+    const byAddress = addressLimit("recover", req);
+    const byAccount = accountLimit("recover", body.email);
+    const addressOk = await claim(db, byAddress);
+    const accountOk = await claim(db, byAccount);
+    if (!addressOk || !accountOk) throw new HttpError(429, THROTTLED);
     const user = (await db.select().from(s.users).where(eq(s.users.email, body.email)).limit(1))[0];
     const normalised = body.recoveryKey.toUpperCase();
     const ok = user ? await verifySecret(normalised, user.recoveryHash) : (await burnVerify(normalised), false);
-    if (!user || !ok) {
-      await recordFailure(db, key);
-      throw new HttpError(401, "That email and recovery key do not match");
-    }
+    if (!user || !ok) throw new HttpError(401, "That email and recovery key do not match");
+    await release(db, byAddress.key);
     const recoveryKey = newRecoveryKey();
     await db.update(s.users).set({ passwordHash: await hashSecret(body.password), recoveryHash: await hashSecret(recoveryKey) }).where(eq(s.users.id, user.id));
     // A password reset ends every existing session.
     await db.delete(s.sessions).where(eq(s.sessions.userId, user.id));
-    await clearThrottle(db, key);
+    await clearLimit(db, byAccount.key);
     await signIn(req, user.id);
     return NextResponse.json({ ok: true, recoveryKey });
   },
@@ -132,6 +159,7 @@ const handlers: Record<string, Handler> = {
   async "change-password"(_req, raw) {
     const body = changePasswordSchema.parse(raw);
     const user = await requireUser();
+    assertNotDemo(user);
     const db = await getDb();
     if (!(await verifySecret(body.currentPassword, user.passwordHash))) throw new HttpError(401, "Your current password is incorrect");
     await db.update(s.users).set({ passwordHash: await hashSecret(body.newPassword) }).where(eq(s.users.id, user.id));
@@ -144,6 +172,8 @@ const handlers: Record<string, Handler> = {
   async "change-email"(_req, raw) {
     const body = changeEmailSchema.parse(raw);
     const user = await requireUser();
+    assertNotDemo(user);
+    assertNotReservedAddress(body.email);
     const db = await getDb();
     if (!(await verifySecret(body.password, user.passwordHash))) throw new HttpError(401, "Your password is incorrect");
     const taken = (await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, body.email)).limit(1))[0];
@@ -155,6 +185,7 @@ const handlers: Record<string, Handler> = {
   async "new-recovery-key"(_req, raw) {
     const body = confirmPasswordSchema.parse(raw);
     const user = await requireUser();
+    assertNotDemo(user);
     const db = await getDb();
     if (!(await verifySecret(body.password, user.passwordHash))) throw new HttpError(401, "Your password is incorrect");
     const recoveryKey = newRecoveryKey();
@@ -165,9 +196,10 @@ const handlers: Record<string, Handler> = {
   async "delete-account"(_req, raw) {
     const body = confirmPasswordSchema.parse(raw);
     const user = await requireUser();
+    assertNotDemo(user);
     const db = await getDb();
     if (!(await verifySecret(body.password, user.passwordHash))) throw new HttpError(401, "Your password is incorrect");
-    await db.delete(s.users).where(eq(s.users.id, user.id));
+    await withDbRetry(() => db.transaction((tx) => deleteAccount(tx, user.id)));
     await clearSessionCookie();
     return NextResponse.json({ ok: true });
   },
@@ -184,8 +216,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ action: string
     res.headers.set("Cache-Control", "no-store");
     return res;
   } catch (err) {
-    if (err instanceof HttpError) return NextResponse.json({ error: err.message }, { status: err.status });
+    if (err instanceof HttpError) return NextResponse.json(errorBody(err), { status: err.status });
     if (err instanceof ZodError) return NextResponse.json({ error: err.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+    if (err instanceof TransientDbError) return NextResponse.json({ error: err.message }, { status: 503, headers: { "Retry-After": "2" } });
     console.error("[auth]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

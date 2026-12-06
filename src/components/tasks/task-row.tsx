@@ -6,7 +6,7 @@ import { memo, useState, type HTMLAttributes } from "react";
 import { Badge, Button, Checkbox, cn, Confirm, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui";
 import { archiveTasks, deleteTasks, duplicateTask, restoreTasks, toggleDone } from "@/lib/client/actions";
 import { useFocus } from "@/lib/client/focus-store";
-import { useData } from "@/lib/client/store";
+import { useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { formatDue, formatMinutes, isOverdue } from "@/lib/dates";
 import { subtaskProgress } from "@/lib/task-utils";
@@ -16,10 +16,13 @@ import { priorityMeta, type Task } from "@/lib/types";
 export function TaskCheck({ task, className }: { task: Task; className?: string }) {
   const color = priorityMeta(task.priority).color;
   const done = task.status === "done";
+  // In a read-only demo account the ring still shows status and priority, but can't be ticked.
+  const readOnly = useReadOnly();
   return (
     <button
       type="button"
       role="checkbox"
+      disabled={readOnly}
       aria-checked={done}
       aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
       onClick={(e) => {
@@ -27,10 +30,10 @@ export function TaskCheck({ task, className }: { task: Task; className?: string 
         toggleDone(task);
       }}
       // The visible ring stays small; ::before widens the target for fingers.
-      className={cn("group/check relative flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all before:absolute before:-inset-2 before:content-[''] hover:scale-110", className)}
+      className={cn("group/check relative flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-all before:absolute before:-inset-2 before:content-['']", readOnly ? "cursor-default" : "hover:scale-110", className)}
       style={{ borderColor: done ? "var(--success-strong)" : color, background: done ? "var(--success-strong)" : `${color}14` }}
     >
-      <svg viewBox="0 0 12 12" className={cn("size-2.5 transition-opacity", done ? "opacity-100" : "opacity-0 group-hover/check:opacity-60")} fill="none" stroke={done ? "var(--success-fg)" : color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 12 12" className={cn("size-2.5 transition-opacity", done ? "opacity-100" : readOnly ? "opacity-0" : "opacity-0 group-hover/check:opacity-60")} fill="none" stroke={done ? "var(--success-fg)" : color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="m2.5 6.5 2.4 2.4 4.6-5.3" />
       </svg>
     </button>
@@ -73,6 +76,8 @@ export function TaskMeta({ task, hideProject }: { task: Task; hideProject?: bool
 export function TaskMenu({ task }: { task: Task }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
+  // A read-only demo account keeps Open and Focus, and is offered nothing that changes data.
+  const readOnly = useReadOnly();
   return (
     <>
       <Menu>
@@ -83,7 +88,7 @@ export function TaskMenu({ task }: { task: Task }) {
         </MenuTrigger>
         <MenuContent onClick={(e) => e.stopPropagation()}>
           <MenuItem onSelect={() => useUI.getState().openTask(task.id)}><CheckSquare /> Open</MenuItem>
-          <MenuItem onSelect={() => duplicateTask(task)}><Copy /> Duplicate</MenuItem>
+          {!readOnly && <MenuItem onSelect={() => duplicateTask(task)}><Copy /> Duplicate</MenuItem>}
           <MenuItem
             onSelect={() => {
               useFocus.getState().setTask(task.id);
@@ -92,16 +97,16 @@ export function TaskMenu({ task }: { task: Task }) {
           >
             <Timer /> Focus on this
           </MenuItem>
-          {task.archivedAt ? (
+          {!readOnly && (task.archivedAt ? (
             <MenuItem onSelect={() => restoreTasks([task.id])}><ArchiveRestore /> Restore</MenuItem>
           ) : (
             <MenuItem onSelect={() => archiveTasks([task.id])}><Archive /> Archive</MenuItem>
-          )}
-          <MenuSeparator />
-          <MenuItem danger onSelect={() => setConfirm(true)}><Trash2 /> Delete</MenuItem>
+          ))}
+          {!readOnly && <MenuSeparator />}
+          {!readOnly && <MenuItem danger onSelect={() => setConfirm(true)}><Trash2 /> Delete</MenuItem>}
         </MenuContent>
       </Menu>
-      <Confirm open={confirm} onOpenChange={setConfirm} title="Delete this task?" body={`"${task.title}" and its subtasks will be permanently deleted. Archive it instead if you may need it later.`} onConfirm={() => deleteTasks([task.id])} />
+      <Confirm open={confirm && !readOnly} onOpenChange={setConfirm} title="Delete this task?" body={`"${task.title}" and its subtasks will be permanently deleted. Archive it instead if you may need it later.`} onConfirm={() => deleteTasks([task.id])} />
     </>
   );
 }

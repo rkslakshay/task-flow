@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { closestCorners, DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -7,7 +8,7 @@ import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, cn, Input, Select } from "@/components/ui";
 import { setStatus, updateTask } from "@/lib/client/actions";
-import { useData } from "@/lib/client/store";
+import { useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { EMPTY_FILTERS, filterTasks, positionBetween, sortTasks } from "@/lib/task-utils";
 import { PRIORITIES, STATUSES, type Status, type Task } from "@/lib/types";
@@ -30,19 +31,25 @@ function CardBody({ task, hideProject }: { task: Task; hideProject?: boolean }) 
   );
 }
 
+/** A read-only demo account: no mouse, touch or keyboard drag can start. */
+const NO_SENSORS: ReturnType<typeof useSensors> = [];
+
 function KanbanCard({ task, hideProject }: { task: Task; hideProject?: boolean }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { type: "task", status: task.status } });
+  // A read-only demo account can open cards but never pick them up: no drag listeners, no grab cursor.
+  const readOnly = useReadOnly();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, data: { type: "task", status: task.status }, disabled: readOnly });
   return (
     <div
       ref={setNodeRef}
       data-testid="kanban-card"
+      data-draggable={!readOnly}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("no-callout cursor-grab touch-manipulation rounded-lg border border-line bg-surface-2 p-2.5 transition-colors select-none hover:border-line-strong active:cursor-grabbing", isDragging && "opacity-30")}
+      className={cn("no-callout touch-manipulation rounded-lg border border-line bg-surface-2 p-2.5 transition-colors select-none hover:border-line-strong", readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing", isDragging && "opacity-30")}
       onClick={() => useUI.getState().openTask(task.id)}
-      {...attributes}
-      {...listeners}
+      {...(readOnly ? {} : attributes)}
+      {...(readOnly ? {} : listeners)}
       role="group"
-      aria-roledescription="Draggable card. Press Space to pick up."
+      aria-roledescription={readOnly ? "Card" : "Draggable card. Press Space to pick up."}
     >
       <CardBody task={task} hideProject={hideProject} />
     </div>
@@ -57,7 +64,7 @@ function Column({ status, tasks, total, projectId, hideProject, onShowAll }: { s
         <span className="size-2 rounded-full" style={{ background: status.color }} />
         <h2 className="text-[13px] font-medium">{status.label}</h2>
         <span className="tabular text-xs text-faint">{total}</span>
-        <Button size="iconSm" variant="ghost" className="ml-auto" aria-label={`Add task to ${status.label}`} onClick={() => useUI.getState().openQuickAdd({ status: status.id, projectId: projectId ?? null })}><Plus /></Button>
+        <Writable><Button size="iconSm" variant="ghost" className="ml-auto" aria-label={`Add task to ${status.label}`} onClick={() => useUI.getState().openQuickAdd({ status: status.id, projectId: projectId ?? null })}><Plus /></Button></Writable>
       </header>
       <div ref={setNodeRef} className={cn("min-h-32 flex-1 space-y-1.5 rounded-b-xl px-2 pb-2 transition-colors", isOver && "bg-accent/5")}>
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
@@ -73,6 +80,7 @@ function Column({ status, tasks, total, projectId, hideProject, onShowAll }: { s
 export function Kanban({ projectId }: { projectId?: string }) {
   const tasks = useData((d) => d.tasks);
   const projects = useData((d) => d.projects);
+  const readOnly = useReadOnly();
   const [query, setQuery] = useState("");
   const [priority, setPriority] = useState(ANY);
   const [project, setProject] = useState(projectId ?? ANY);
@@ -158,7 +166,7 @@ export function Kanban({ projectId }: { projectId?: string }) {
         {!projectId && <Select ariaLabel="Filter by project" className="w-40" value={project} onValueChange={setProject} options={[{ value: ANY, label: "All projects" }, ...projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))]} />}
       </div>
       {/* Gentle edge scrolling: the default races past the next column on a phone-width board. */}
-      <DndContext sensors={sensors} collisionDetection={closestCorners} autoScroll={{ acceleration: 2, threshold: { x: 0.12, y: 0.15 } }} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setActiveId(null); setDragStatus(null); }}>
+      <DndContext sensors={readOnly ? NO_SENSORS : sensors} collisionDetection={closestCorners} autoScroll={{ acceleration: 2, threshold: { x: 0.12, y: 0.15 } }} onDragStart={onStart} onDragOver={onOver} onDragEnd={onEnd} onDragCancel={() => { setActiveId(null); setDragStatus(null); }}>
         <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
           {STATUSES.map((s) => (
             <Column

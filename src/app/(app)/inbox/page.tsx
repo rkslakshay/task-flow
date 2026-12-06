@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { Check, Inbox as InboxIcon } from "lucide-react";
 import { useMemo } from "react";
 import { SmartCapture } from "@/components/tasks/smart-capture";
@@ -24,9 +25,11 @@ export default function InboxPage() {
             {inbox.map((t) => (
               <li key={t.id} className="flex items-center">
                 <div className="min-w-0 flex-1"><TaskRow task={t} /></div>
-                <Tip label="Mark as sorted: moves it out of the inbox">
-                  <Button variant="ghost" size="iconSm" className="mr-2" aria-label={`Mark ${t.title} as sorted`} onClick={() => updateTask(t.id, { inbox: false })}><Check /></Button>
-                </Tip>
+                <Writable>
+                  <Tip label="Mark as sorted: moves it out of the inbox">
+                    <Button variant="ghost" size="iconSm" className="mr-2" aria-label={`Mark ${t.title} as sorted`} onClick={() => updateTask(t.id, { inbox: false })}><Check /></Button>
+                  </Tip>
+                </Writable>
               </li>
             ))}
           </ul>

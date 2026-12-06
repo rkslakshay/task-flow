@@ -1,24 +1,33 @@
 # Testing report
 
-**Latest full run: 29 November 2026**, final release check after the Vintage Earth redesign. Windows 11, Node 24.19, against the production build. Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
+**Latest full run: 7 December 2026**, final release validation before publication. Windows 11, Node 24.19, npm 11.17, against the production build. All of these are **local checks** on this PC. The opt-in tests against a real remote database and the state of hosting are described separately in [Remote database and hosting](#remote-database-and-hosting). Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
 
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npm run typecheck` | Pass, no errors |
 | Lint | `npm run lint` | Pass, 0 errors, 1 warning |
-| Unit and integration | `npm test` | **152 of 152 passed** |
-| End-to-end, Chromium desktop | `npm run test:e2e` | **81 of 81 passed** (after one test fix, below) |
+| Unit and integration | `npm test` | **292 of 292 passed** (15 files) |
+| End-to-end, Chromium desktop | `npm run test:e2e` | **93 of 93 passed** |
 | End-to-end, Chromium phone (Pixel 7) | mobile suites | **13 of 13 passed** |
-| End-to-end, Firefox | core and release-polish suites | **34 of 34 passed** (after the same fix) |
-| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **34 of 34 passed** (after the same fix and one rerun) |
+| End-to-end, Firefox | core and release-polish suites | **35 of 36 passed**: one intermittent failure, not reproduced in 10 reruns (below) |
+| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **36 of 36 passed** |
 | Production build | `npm run build` | Pass |
 | Production dependency audit | `npm audit --omit=dev` | 0 vulnerabilities |
 
 The one lint warning is informational: React Compiler skips optimising the habit form because React Hook Form's `watch()` cannot be memoized. It behaves correctly.
 
-`npm audit` including development tools reports 12 moderate advisories, all in the ESLint TypeScript chain, which never ships. No dependency was added in the release polish.
+`npm audit` including development tools reports 4 moderate advisories, all from an old `esbuild` (0.18) inside `drizzle-kit`, the schema-generation tool. It is never part of the app or its build. The only fix npm offers is a forced breaking change, so it was left alone.
 
-**Your data:** all testing used throwaway databases (`data/e2e-test.db`, plus review and debug copies that were deleted afterwards). `data/taskflow.db` was never opened; its timestamp is unchanged from 7 November.
+**Your data:** all testing used throwaway databases: `data/e2e-test.db` for the browser tests, and temporary files outside the project for the unit tests and the screenshot script. Your own database, its backups and the earlier screenshot database were never opened; their checksums were compared before and after every check and are unchanged.
+
+### 7 December run
+
+Final release validation, run once on the complete working tree:
+
+- **Results:** `npm run verify` (TypeScript, lint with 0 errors and 1 warning, **292 of 292** unit tests, the production build) passed. The full browser suite (18 minutes) passed **177 of 178**: Chromium desktop 93, Chromium phone 13, Firefox 35 of 36, WebKit 36.
+- **The one failure (Firefox, "saved views" in `polish.spec.ts`):** after a saved view was opened from the command palette, the list still showed all tasks instead of the view. The same test then passed **10 of 10** reruns on Firefox, and passed on Chromium and WebKit in the full run, so it is intermittent and was not changed. A plausible cause, not yet confirmed: `src/components/tasks/task-list.tsx` reads and clears the palette's pending view inside a state initialiser. If React restarts that first render during navigation, the second attempt may find neither the pending view nor the new URL. It is harmless (clicking the view's chip applies it) and is noted for a later fix.
+- **New since 29 November:** shared read-only demo accounts; saving the offline copy immediately; a per-request Content Security Policy and HSTS; deployment-aware landing and onboarding text; focus returning to where a task dialog was opened; remote (Turso) database support with a safeguard that stops a hosted copy from ever falling back to a local file; and a safe, reproducible screenshot script. The browser run covers the demo, offline, security-header and focus changes. Unit tests cover the rest (see [What the tests cover](#what-the-tests-cover)).
+- **No retries** were configured. Before this run, the WebKit offline-reload test failed about 3 times in 10; after the offline-copy fix it passed 26 of 26 repeats on 6 December, and it passed again here.
 
 ### 29 November run
 
@@ -42,7 +51,7 @@ The full run had 158 passes and 4 failures:
 
 New in this run: `landing.spec.ts`, `mobile-landing.spec.ts`, a rewritten `demo.spec.ts`, an extended getting-started test and `tests/unit/demo-mode.test.ts`.
 
-**Your data:** `data/taskflow.db` was not opened by any test or by the screenshot script; its timestamp is unchanged since the demo accounts were created on 14 November at 02:56. Screenshots use their own throwaway `data/portfolio.db`.
+**Your data:** `data/taskflow.db` was not opened by any test or by the screenshot script; its timestamp is unchanged since the demo accounts were created on 14 November at 02:56. (Screenshots now use a temporary database outside the project; see [DEMO_GUIDE.md](DEMO_GUIDE.md#regenerating-the-screenshots).)
 
 ### How the 8 November run got there
 
@@ -101,19 +110,24 @@ Elsewhere: the backup test now checks the preview, on-the-spot rejection of bad 
 - **Sign-in redirect safety:** ten malicious `next` values, including tab and backslash tricks.
 - **Server, against a real SQLite file:** password hashing, session token storage, throttling, foreign keys and cascades, persistence round trips, idempotent replay, secrets absent from snapshots, backup and restore.
 - **User isolation:** every cross-user read, write, reference and id-hijack attempt is refused.
+- **Shared demo accounts** (`demo-read-only.test.ts`, `client-actions.test.ts`): every write route refuses them before anything is read or written, and the interface never reports a refused change as saved.
+- **Offline copy** (`device-copy.test.ts`): saves start at once, never overlap, report when they are done, and stop after sign-out.
+- **Production settings** (`production-auth.test.ts`, `production-db.test.ts`, `production-scripts.test.ts`, `env-separation.test.ts`, `hosted-database.test.ts`): sign-up modes and invite codes, rate limits, local versus remote database selection, a hosted copy refusing a missing, local or unencrypted database setting without ever opening one, migrate and seed refusing a remote database without explicit confirmation, and the remote-test settings staying out of local development.
+- **Page wording** (`landing-copy.test.ts`, `onboarding-copy.test.ts`): local and hosted copies each say truthfully where data is kept, and never expose a database address.
+- **Screenshot safety** (`screenshot-safety.test.ts`): the screenshot script can only use a brand-new database in its own temporary folder, never one in the project or its backups.
 
 ### End-to-end: `tests/e2e`
 
 | File | Covers |
 | --- | --- |
-| `app.spec.ts` | Core journeys: auth, the full task lifecycle, board, calendar, projects, habits, goals, focus, analytics, planner, assistant, notifications, palette, settings, backup, isolation, several tabs, install and offline. **Runs on all three engines** |
+| `app.spec.ts` | Core journeys: auth, the full task lifecycle, board, calendar, projects, habits, goals, focus, analytics, planner, assistant, notifications, palette, settings, backup, isolation, several tabs, install and offline, the security headers (an enforcing CSP with a fresh nonce and no violations), and the offline copy surviving an immediate offline reload. **Runs on all three engines** |
 | `actions.spec.ts` | Each menu item and secondary action, checked for its effect: every task-dialog field, subtasks, project, habit and goal menus, planner apply, undo and move, calendar filters and markers, labels and categories, account changes, shell controls, undo |
 | `audit.spec.ts` | Editing safety, module interplay, keyboard access, security probes, offline after re-sign-in, cleanup on sign-out, installability, axe scans in both themes, and the crawler that clicks every control |
 | `mobile.spec.ts`, `mobile-touch.spec.ts` | Phone layout on every screen, real touch events for drag and swipe, target and font sizes, toast placement, dialog fit |
 | `perf.spec.ts` | The 5,000-task stress test above |
 | `landing.spec.ts` | Signed-out `/` goes to the landing page; in-page links, every screenshot loads, links to demo and sign-in and back; keyboard-operable product tour tabs; axe on `/welcome` and `/demo`; signed-in visitors get "Open TaskFlow" |
 | `mobile-landing.spec.ts` | `/welcome`, `/demo` and `/login` fit a phone without sideways scrolling; main actions work by tap |
-| `demo.spec.ts` | Demo hidden until seeded; the demo endpoint refuses other accounts; all five personas open with one click and see exactly their own projects; no record id is shared between any two personas; the password is not on any page; switching personas leaves nothing of the previous one in the UI, the API or the device cache, and the previous account keeps its changes |
+| `demo.spec.ts` | Demo hidden until seeded; the demo endpoint refuses other accounts; all five personas open with one click and see exactly their own projects; no record id is shared between any two personas; the password is not on any page; switching personas leaves nothing of the previous one in the UI, the API or the device cache; the shared personas are read-only everywhere (no editing controls, no false "saved" messages, every write refused by the server) while an ordinary account keeps every control; focus returns to whatever opened a task dialog |
 | `polish.spec.ts` | The release-polish features listed above. **Runs on all three engines** |
 
 ## Bugs found during the audit
@@ -151,10 +165,20 @@ All are fixed, and each is now covered by a test. "Before" means the test was ru
 - **Real Safari.** WebKit here is Playwright's Windows build: the same engine, but not Apple's browser. The Firefox and WebKit runs cover the core and release-polish suites (`app.spec.ts`, `polish.spec.ts`), not the audit, action and phone suites.
 - **System notifications.** The rules and in-app delivery are tested; the operating-system popup needs a real permission grant.
 - **Sound** on session completion.
-- **Remote hosting.** Vercel with Turso was not run, because it needs accounts in your name.
+- **Hosting.** See [Remote database and hosting](#remote-database-and-hosting).
 - **Screen readers.** The axe scans pass, but no person has used TaskFlow with a screen reader.
 
 See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for the status of each feature.
+
+## Remote database and hosting
+
+Kept apart from the local results above, because they ran at different times or not at all:
+
+| Area | Status |
+| --- | --- |
+| Remote database (Turso) | **Tested once, in Phase 3 (December 2026)**: the opt-in suite `npm run test:remote` and the probes in `tests/remote/` against a disposable Turso database. Details in [DATABASE_SETUP.md](DATABASE_SETUP.md#remote-integration-tests-opt-in) and [DEPLOYMENT.md](DEPLOYMENT.md#verified-on-turso). **Not re-run since**, so it predates the hosted-database safeguard and the later changes. Those are covered locally by unit tests only. |
+| Hosted-mode safeguard | **Checked locally**: unit tests, plus a production server started on this PC with hosted settings. A missing or invalid database setting fails closed, and a local file is never used. |
+| Vercel | **Not deployed and not tested.** No Vercel project or production database exists yet. Everything about Vercel in [DEPLOYMENT.md](DEPLOYMENT.md) comes from its documentation. The Linux build Vercel uses has not been run. |
 
 ## Reproducing
 
@@ -170,7 +194,7 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-`npm run test:e2e` runs everything on all projects, about 15 minutes in total on this machine. To run only Chromium:
+`npm run test:e2e` runs everything on all projects, about 18 minutes in total on this machine. To run only Chromium:
 
 ```bash
 npx playwright test --project=desktop --project=mobile

@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { motion } from "motion/react";
 import { Pause, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -58,6 +59,7 @@ export default function FocusPage() {
   return (
     <>
       <PageHeader title="Focus" subtitle={`Session ${(focus.cycle % settings.pomodoroLongEvery) + 1} of ${settings.pomodoroLongEvery} before a long break`} />
+      <Writable fallback={<p data-testid="focus-read-only" className="mb-4 rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-[13px] text-muted">The timer works as a preview: this shared demo account doesn&apos;t save focus sessions, so the history below stays as it is.</p>}>{null}</Writable>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="p-5 sm:p-7">
           <div className="mb-6 flex justify-center">

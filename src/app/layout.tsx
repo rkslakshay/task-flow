@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import localFont from "next/font/local";
@@ -32,11 +33,14 @@ export const viewport: Viewport = {
 // Runs before first paint so the saved theme never flashes. Light (Warm Cream) is the default.
 const themeScript = `(function(){try{var t=localStorage.getItem('tf-theme')||'light';var a=localStorage.getItem('tf-accent')||'mint';if(t==='system'){t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}var e=document.documentElement;e.dataset.theme=t;e.dataset.accent=a}catch(_){document.documentElement.dataset.theme='light'}})()`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The Content-Security-Policy nonce for this request (src/proxy.ts); absent in development.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" data-theme="light" data-accent="mint" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Browsers hide a nonce from the DOM after parsing, so the client never sees it to compare. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
         {children}

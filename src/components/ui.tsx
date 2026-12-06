@@ -105,13 +105,14 @@ export function Badge({ color, children, className }: { color?: string; children
   );
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, className, hideTitle }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; description?: string; children: ReactNode; className?: string; hideTitle?: boolean }) {
+export function Dialog({ open, onOpenChange, title, description, children, className, hideTitle, onCloseAutoFocus }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; description?: string; children: ReactNode; className?: string; hideTitle?: boolean; onCloseAutoFocus?: (event: Event) => void }) {
   return (
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className="anim-overlay fixed inset-0 z-50 bg-[rgb(36_37_31/0.5)] backdrop-blur-[2px]" />
         <RDialog.Content
           {...(description ? {} : { "aria-describedby": undefined })}
+          onCloseAutoFocus={onCloseAutoFocus}
           // Focus the dialog itself rather than ringing its close button; a child with autoFocus still wins.
           onOpenAutoFocus={(e) => {
             e.preventDefault();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { centre, drag, quickAdd, registerUser, synced } from "./helpers";
+import { centre, drag, quickAdd, registerUser, savedOnDevice, synced } from "./helpers";
 
 test.describe("authentication", () => {
   test("protects routes, registers, signs out and in, and persists the session", async ({ page }) => {
@@ -687,5 +687,67 @@ test.describe("PWA and offline", () => {
     const titles = data.tasks.map((t: { title: string }) => t.title);
     expect(titles).toContain("Made while offline");
     expect(data.tasks.find((t: { title: string }) => t.title === "Online task").status).toBe("done");
+  });
+});
+
+test.describe("security headers", () => {
+  test("every page has an enforcing CSP with a fresh nonce, and nothing violates it", async ({ page }) => {
+    // Collected from the first script on every page, before anything else runs.
+    await page.addInitScript(() => {
+      (window as unknown as { cspViolations: string[] }).cspViolations = [];
+      document.addEventListener("securitypolicyviolation", (e) => (window as unknown as { cspViolations: string[] }).cspViolations.push(`${e.violatedDirective} ${e.blockedURI}`));
+    });
+    const seen: string[] = [];
+    const check = async (path: string) => {
+      const res = await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const csp = res!.headers()["content-security-policy"] ?? "";
+      const script = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("script-src")) ?? "";
+      expect(script, path).toMatch(/'nonce-[A-Za-z0-9+/=_-]+'/);
+      expect(script, path).toContain("'strict-dynamic'");
+      expect(script, path).not.toContain("unsafe-inline");
+      expect(script, path).not.toContain("unsafe-eval");
+      for (const d of ["object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "default-src 'self'"]) expect(csp, path).toContain(d);
+      // Served over plain HTTP here, so no HSTS: browsers would ignore it, and local use stays HTTP.
+      expect(res!.headers()["strict-transport-security"], path).toBeUndefined();
+      seen.push(csp);
+      expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations), path).toEqual([]);
+    };
+    for (const p of ["/welcome", "/login", "/register", "/forgot", "/demo"]) await check(p);
+    await registerUser(page);
+    await quickAdd(page, "CSP check");
+    for (const p of ["/", "/tasks", "/board", "/calendar", "/planner", "/habits", "/focus", "/goals", "/analytics", "/assistant", "/settings"]) await check(p);
+    // The interface still works under the policy: a dialog opens, the service worker registers.
+    await page.getByRole("button", { name: /Search or run a command/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(true);
+    // A new nonce for every response.
+    const nonces = seen.map((c) => /'nonce-([^']+)'/.exec(c)?.[1]);
+    expect(new Set(nonces).size).toBe(nonces.length);
+    expect(await page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toEqual([]);
+  });
+});
+
+test.describe("device copy", () => {
+  test("once the app reports the device copy saved, an immediate offline reload reopens exactly that", async ({ page, context }) => {
+    await registerUser(page);
+    await page.goto("/tasks");
+    await quickAdd(page, "Saved before going offline");
+    await synced(page);
+    await savedOnDevice(page);
+    // Let the service worker take control and cache this screen.
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15000 }).toBe(true);
+    await expect.poll(() => page.evaluate(async () => (await (await caches.open("tf-pages-v2")).match("/tasks")) !== undefined), { timeout: 20000 }).toBe(true);
+    // An online reload downloads the server copy again; wait for the app to say it is saved, then
+    // go offline at once.
+    await synced(page);
+    await savedOnDevice(page);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByTestId("task-row").filter({ hasText: "Saved before going offline" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("sync-status")).toHaveAttribute("data-state", "offline", { timeout: 10000 });
+    await context.setOffline(false);
   });
 });

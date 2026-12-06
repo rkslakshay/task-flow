@@ -5,6 +5,10 @@ import type { Command } from "@/lib/commands";
 import { DEFAULT_SETTINGS, type AppData, type Recurrence, type Settings } from "@/lib/types";
 import type { SessionUser } from "./auth";
 import { HttpError } from "./api";
+import { isReadOnlyAccount } from "./read-only";
+import { deleteCategory, deleteGoal, deleteHabit, deleteLabel, deleteProject, deleteTaskTree, wipeUserData } from "./cascade";
+
+export { wipeUserData };
 
 type Tx = Pick<DB, "select" | "insert" | "update" | "delete">;
 
@@ -112,7 +116,7 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
     case "task.delete": {
       const existing = (await db.select({ title: s.tasks.title, parentId: s.tasks.parentId }).from(s.tasks).where(and(eq(s.tasks.id, c.id), eq(s.tasks.userId, userId))).limit(1))[0];
       if (!existing) return;
-      await db.delete(s.tasks).where(and(eq(s.tasks.id, c.id), eq(s.tasks.userId, userId)));
+      await deleteTaskTree(db, userId, c.id);
       if (!existing.parentId) await activity("deleted", "task", null, existing.title);
       return;
     }
@@ -125,8 +129,8 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
       await db.update(s.projects).set({ ...c.patch, updatedAt: nowIso() }).where(and(eq(s.projects.id, c.id), eq(s.projects.userId, userId)));
       return;
     case "project.delete": {
-      const del = await db.delete(s.projects).where(and(eq(s.projects.id, c.id), eq(s.projects.userId, userId))).returning({ name: s.projects.name });
-      if (del[0]) await activity("deleted", "project", null, del[0].name);
+      const name = await deleteProject(db, userId, c.id);
+      if (name !== null) await activity("deleted", "project", null, name);
       return;
     }
     case "label.create":
@@ -136,7 +140,7 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
       await db.update(s.labels).set(c.patch).where(and(eq(s.labels.id, c.id), eq(s.labels.userId, userId)));
       return;
     case "label.delete":
-      await db.delete(s.labels).where(and(eq(s.labels.id, c.id), eq(s.labels.userId, userId)));
+      await deleteLabel(db, userId, c.id);
       return;
     case "category.create":
       await db.insert(s.categories).values({ ...c.data, userId }).onConflictDoNothing();
@@ -145,7 +149,7 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
       await db.update(s.categories).set(c.patch).where(and(eq(s.categories.id, c.id), eq(s.categories.userId, userId)));
       return;
     case "category.delete":
-      await db.delete(s.categories).where(and(eq(s.categories.id, c.id), eq(s.categories.userId, userId)));
+      await deleteCategory(db, userId, c.id);
       return;
     case "habit.create": {
       const inserted = await db.insert(s.habits).values({ ...c.data, userId }).onConflictDoNothing().returning({ id: s.habits.id });
@@ -156,7 +160,7 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
       await db.update(s.habits).set({ ...c.patch, updatedAt: nowIso() }).where(and(eq(s.habits.id, c.id), eq(s.habits.userId, userId)));
       return;
     case "habit.delete":
-      await db.delete(s.habits).where(and(eq(s.habits.id, c.id), eq(s.habits.userId, userId)));
+      await deleteHabit(db, userId, c.id);
       return;
     case "habit.log": {
       const habit = (await db.select({ name: s.habits.name }).from(s.habits).where(and(eq(s.habits.id, c.habitId), eq(s.habits.userId, userId))).limit(1))[0];
@@ -203,7 +207,7 @@ export async function executeCommand(db: Tx, userId: string, c: Command, opts: {
       return;
     }
     case "goal.delete":
-      await db.delete(s.goals).where(and(eq(s.goals.id, c.id), eq(s.goals.userId, userId)));
+      await deleteGoal(db, userId, c.id);
       return;
     case "milestone.create":
       await assertOwned(db, s.goals, userId, [c.data.goalId]);
@@ -253,6 +257,8 @@ export const toProfile = (u: SessionUser) => ({
   name: u.name,
   createdAt: u.createdAt,
   settings: { ...DEFAULT_SETTINGS, ...(u.settings as Partial<Settings>) },
+  // Informs the interface only; the server enforces it on every write (read-only.ts).
+  ...(isReadOnlyAccount(u) ? { readOnly: true } : {}),
 });
 
 /** The complete view of one user's data. Passwords and session data are never included. */
@@ -309,15 +315,3 @@ export async function getSnapshot(db: DB, user: SessionUser): Promise<AppData> {
   };
 }
 
-/** Removes everything a user owns except the account itself. */
-export async function wipeUserData(db: Tx, userId: string) {
-  await db.delete(s.goals).where(eq(s.goals.userId, userId));
-  await db.delete(s.habits).where(eq(s.habits.userId, userId));
-  await db.delete(s.focusSessions).where(eq(s.focusSessions.userId, userId));
-  await db.delete(s.tasks).where(eq(s.tasks.userId, userId));
-  await db.delete(s.projects).where(eq(s.projects.userId, userId));
-  await db.delete(s.labels).where(eq(s.labels.userId, userId));
-  await db.delete(s.categories).where(eq(s.categories.userId, userId));
-  await db.delete(s.notifications).where(eq(s.notifications.userId, userId));
-  await db.delete(s.activity).where(eq(s.activity.userId, userId));
-}

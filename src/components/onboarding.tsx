@@ -5,10 +5,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonStyles, Card, cn, Progress } from "@/components/ui";
 import { useFocus } from "@/lib/client/focus-store";
+import { useHostedDatabase } from "@/lib/client/storage-mode";
 import { dispatch, useData } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 
 type Step = { id: string; icon: LucideIcon; title: string; hint: string; done: boolean; action: { label: string; href?: string; onClick?: () => void } };
+
+/** Where the backup step says the data lives: a local SQLite file, or this copy's hosted database. */
+export const backupHint = (hosted: boolean) =>
+  hosted ? "Your data is kept in this copy's hosted database. A backup gives you your own copy." : "Your data lives on this computer, so keep a copy elsewhere.";
 
 export const showGetStarted = () => dispatch({ type: "settings.update", settings: { onboardingDismissed: false } });
 const hideGetStarted = () => dispatch({ type: "settings.update", settings: { onboardingDismissed: true } });
@@ -29,6 +34,7 @@ export function GetStarted() {
   const focused = useData((d) => d.focusSessions.length > 0);
   const tracked = useData((d) => d.habitLogs.length > 0);
   const hasHabit = useData((d) => d.habits.length > 0);
+  const hosted = useHostedDatabase();
   const [backedUp, setBackedUp] = useState(false);
   useEffect(() => {
     try {
@@ -51,7 +57,7 @@ export function GetStarted() {
     { id: "plan", icon: CalendarClock, title: "Plan your day", hint: "The Day Planner suggests an order that fits your working hours.", done: planned, action: { label: "Open planner", href: "/planner" } },
     { id: "focus", icon: Timer, title: "Start a focus session", hint: "A 25-minute timer, linked to a task if you like.", done: focused || focusStarted, action: { label: "Open focus", href: "/focus" } },
     { id: "habit", icon: Repeat, title: "Track a habit", hint: hasHabit ? "Tick one off for today on the Habits page." : "Add a small daily routine, then tick it off.", done: tracked, action: { label: hasHabit ? "Open habits" : "Add a habit", href: "/habits" } },
-    { id: "backup", icon: HardDriveDownload, title: "Download a backup", hint: "Your data lives on this computer, so keep a copy elsewhere.", done: backedUp, action: { label: "Go to backup", href: "/settings#backup" } },
+    { id: "backup", icon: HardDriveDownload, title: "Download a backup", hint: backupHint(hosted), done: backedUp, action: { label: "Go to backup", href: "/settings#backup" } },
   ];
   const done = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);

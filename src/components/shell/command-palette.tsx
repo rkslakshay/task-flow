@@ -10,7 +10,7 @@ import { Dialog as RDialog } from "radix-ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dialog } from "@/components/ui";
 import { useFocus } from "@/lib/client/focus-store";
-import { dispatch, getData, useData } from "@/lib/client/store";
+import { dispatch, getData, useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { ALL_NAV, NAV_GROW, NAV_MAIN, NAV_OTHER } from "./nav";
 
@@ -34,7 +34,9 @@ export function CommandPalette() {
   const goals = useData((d) => d.goals);
   const theme = useData((d) => d.user.settings.theme);
   const views = useData((d) => d.user.settings.savedViews ?? []);
-  const overdueCount = useMemo(() => (open ? overdueTasks(allTasks).length : 0), [open, allTasks]);
+  // A shared demo account offers no actions that change data: they would only be refused.
+  const readOnly = useReadOnly();
+  const overdueCount = useMemo(() => (open && !readOnly ? overdueTasks(allTasks).length : 0), [open, readOnly, allTasks]);
   const [query, setQuery] = useState("");
   // Searched here, then capped, so every task is findable without rendering thousands of options.
   const tasks = useMemo(() => {
@@ -61,16 +63,17 @@ export function CommandPalette() {
             <Command.List className="max-h-[60dvh] overflow-y-auto p-1.5 sm:max-h-96">
               <Command.Empty className="py-8 text-center text-[13px] text-muted">No results found.</Command.Empty>
               <Command.Group heading="Quick actions">
-                <Item value="new task create add" icon={<Plus />} onSelect={() => run(() => useUI.getState().openQuickAdd(searching ? { text: query } : undefined))} meta="C">New task</Item>
+                {!readOnly && <Item value="new task create add" icon={<Plus />} onSelect={() => run(() => useUI.getState().openQuickAdd(searching ? { text: query } : undefined))} meta="C">New task</Item>}
                 <Item value="start focus session pomodoro timer" icon={<Timer />} onSelect={() => run(() => { useFocus.getState().start(); router.push("/focus"); })}>Start focus session</Item>
-                <Item
+                {/* The theme is an account setting, which a read-only demo account can't save. */}
+                {!readOnly && <Item
                   value="toggle theme dark light mode appearance"
                   icon={theme === "light" ? <Moon /> : <Sun />}
                   onSelect={() => run(() => dispatch({ type: "settings.update", settings: { theme: getData().user.settings.theme === "light" ? "dark" : "light" } }))}
                 >
                   Switch to {theme === "light" ? "dark" : "light"} mode
-                </Item>
-                <Item value="getting started checklist onboarding tour help" icon={<CircleCheckBig />} onSelect={() => run(() => { dispatch({ type: "settings.update", settings: { onboardingDismissed: false } }); router.push("/"); })}>Show getting-started checklist</Item>
+                </Item>}
+                {!readOnly && <Item value="getting started checklist onboarding tour help" icon={<CircleCheckBig />} onSelect={() => run(() => { dispatch({ type: "settings.update", settings: { onboardingDismissed: false } }); router.push("/"); })}>Show getting-started checklist</Item>}
                 <Item value="keyboard shortcuts help" icon={<Keyboard />} onSelect={() => run(() => useUI.getState().setShortcutsOpen(true))} meta="?">Keyboard shortcuts</Item>
                 {overdueCount > 0 && (
                   <>

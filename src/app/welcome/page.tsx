@@ -17,6 +17,7 @@ import {
   Timer,
   WifiOff,
 } from "lucide-react";
+import { databaseUrl, isLocalDatabase } from "@/db";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,7 +28,7 @@ import { getSessionUser } from "@/lib/server/auth";
 
 export const metadata: Metadata = {
   title: { absolute: "TaskFlow — your work, habits, and goals in one local-first workspace" },
-  description: "Tasks, calendar, Kanban, a smart day planner, focus sessions, habits, goals and analytics. Runs on your own computer, works offline, costs nothing to run.",
+  description: "Tasks, calendar, Kanban, a smart day planner, focus sessions, habits, goals and analytics. Run it on your own computer or a server of your choice; it works offline and costs nothing to run.",
 };
 
 const FEATURES = [
@@ -118,6 +119,9 @@ function SectionHeading({ eyebrow, title, body }: { eyebrow: string; title: stri
 
 export default async function WelcomePage() {
   const signedIn = !!(await getSessionUser());
+  // A copy backed by a remote database (e.g. Turso on Vercel) keeps accounts on its server, not on
+  // the visitor's computer, so the claims about where data lives follow the running mode.
+  const hosted = !isLocalDatabase(databaseUrl());
   return (
     <div className="min-h-dvh overflow-x-clip">
       <a href="#top" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface-3 focus:px-3 focus:py-2">
@@ -163,7 +167,7 @@ export default async function WelcomePage() {
               <span className="mt-1 block font-display text-[44px] font-normal italic text-accent sm:text-[68px]">Finally in sync.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-[16px] leading-relaxed text-muted">
-              TaskFlow brings tasks, a calendar, a Kanban board, a smart day planner, focus sessions, habits and goals into one calm workspace that runs on your own computer.
+              TaskFlow brings tasks, a calendar, a Kanban board, a smart day planner, focus sessions, habits and goals into one calm workspace {hosted ? "that you can use right here or run on your own computer." : "that runs on your own computer."}
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/demo" className={buttonStyles({ variant: "primary", size: "lg" })}>
@@ -192,7 +196,7 @@ export default async function WelcomePage() {
         <section id="features" className="scroll-mt-16 px-4 py-20 sm:px-6">
           <SectionHeading eyebrow="Features" title="Everything a productive week needs" body="Eight connected areas that share one set of tasks, so planning, doing and reviewing never drift apart." />
           <ul className="mx-auto mt-12 grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map((f) => (
+            {FEATURES.map((f) => (hosted && f.title === "Local-first privacy" ? { ...f, title: "Private by default", body: "On this hosted copy your account is kept in the server's SQLite database, and your browser keeps an offline copy. No analytics or trackers, and you can download or restore your own backup at any time." } : f)).map((f) => (
               <li key={f.title} className="card-sheen rounded-xl border border-line p-5">
                 <span className="flex size-9 items-center justify-center rounded-lg bg-accent/12 text-accent">
                   <f.icon className="size-[18px]" aria-hidden="true" />
@@ -239,15 +243,17 @@ export default async function WelcomePage() {
           <div className="mx-auto grid max-w-6xl items-start gap-12 lg:grid-cols-2">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-accent">Privacy and architecture</p>
-              <h2 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight sm:text-4xl">Your data stays on your machine</h2>
+              <h2 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight sm:text-4xl">{hosted ? "Where your data lives" : "Your data stays on your machine"}</h2>
               <p className="mt-4 text-[15px] leading-relaxed text-muted">
-                TaskFlow is a Next.js app you run yourself. The server and its database live on your computer, and the browser keeps a local copy so the app opens instantly and keeps working offline.
+                {hosted
+                  ? "This copy of TaskFlow runs on a server with a hosted SQLite database, and your browser keeps a local copy so the app opens instantly and keeps working offline. You can also run TaskFlow yourself, entirely on your own computer."
+                  : "TaskFlow is a Next.js app you run yourself. The server and its database live on your computer, and the browser keeps a local copy so the app opens instantly and keeps working offline."}
               </p>
               <ul className="mt-6 space-y-3 text-[14px]">
                 {[
-                  "One SQLite file holds everything, and backups are one command or one click.",
+                  hosted ? "Each account can download and restore its own backup in Settings. Run locally, everything lives in one SQLite file." : "One SQLite file holds everything, and backups are one command or one click.",
                   "The Day Planner, priorities and assistant are deterministic rules that run locally. No AI service, no API keys.",
-                  "No third-party scripts, trackers or paid services. Running it costs nothing.",
+                  hosted ? "No third-party scripts or trackers." : "No third-party scripts, trackers or paid services. Running it costs nothing.",
                   "Passwords are hashed with scrypt; sessions are HttpOnly cookies stored as hashes.",
                 ].map((t) => (
                   <li key={t} className="flex gap-3">
@@ -259,15 +265,19 @@ export default async function WelcomePage() {
               <div className="mt-8 rounded-xl border border-line bg-bg p-4">
                 <h3 className="text-[13px] font-medium">What it does not do</h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                  There is no cloud sync between computers unless you host the server somewhere yourself, the database file is not encrypted, and password resets use a recovery key because TaskFlow never sends email.
+                  {hosted
+                    ? "There is no sharing or collaboration between accounts, TaskFlow does not encrypt your data itself, and password resets use a recovery key because TaskFlow never sends email."
+                    : "There is no cloud sync between computers unless you host the server somewhere yourself, the database file is not encrypted, and password resets use a recovery key because TaskFlow never sends email."}
                 </p>
               </div>
             </div>
             <figure aria-label="How data moves through TaskFlow" className="rounded-2xl border border-line bg-bg p-5 sm:p-6">
               {[
                 { icon: Monitor, title: "Your browser", body: "React interface, with an offline copy of your data in IndexedDB and a queue of changes not yet saved." },
-                { icon: Server, title: "TaskFlow server, on your computer", body: "Checks who you are, validates every change, and applies it in a transaction." },
-                { icon: Database, title: "SQLite database", body: "A single file, data/taskflow.db. Copy it, back it up, or restore it at any time." },
+                { icon: Server, title: hosted ? "TaskFlow server" : "TaskFlow server, on your computer", body: "Checks who you are, validates every change, and applies it in a transaction." },
+                hosted
+                  ? { icon: Database, title: "Hosted SQLite database", body: "Accounts live in the server's database. Each account can download its own backup from Settings." }
+                  : { icon: Database, title: "SQLite database", body: "A single file, data/taskflow.db. Copy it, back it up, or restore it at any time." },
               ].map((b, i, all) => (
                 <div key={b.title}>
                   <div className="flex gap-4 rounded-xl border border-line bg-surface p-4">
@@ -289,7 +299,7 @@ export default async function WelcomePage() {
               ))}
               <p className="mt-4 flex items-center gap-2 text-xs text-faint">
                 <HardDrive className="size-3.5" aria-hidden="true" />
-                Everything above runs on one computer.
+                {hosted ? "Your browser talks only to this server; nothing else is loaded or contacted." : "Everything above runs on one computer."}
               </p>
             </figure>
           </div>

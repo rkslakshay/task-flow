@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { CalendarClock, Check, FolderKanban, Goal as GoalIcon, MoreHorizontal, Pencil, Plus, Trash2, Trophy, Wand2, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -8,7 +9,7 @@ import { Badge, Button, Card, Checkbox, cn, Confirm, Empty, Menu, MenuContent, M
 import { goalProgress } from "@/lib/analytics";
 import { breakdownGoal } from "@/lib/assistant";
 import { newId, nowIso } from "@/lib/client/actions";
-import { dispatch, useData } from "@/lib/client/store";
+import { dispatch, useData, useReadOnly } from "@/lib/client/store";
 import { diffDaysKey, format, fromKey, todayKey } from "@/lib/dates";
 import type { Command } from "@/lib/commands";
 import type { Goal } from "@/lib/types";
@@ -19,6 +20,8 @@ function GoalCard({ goal }: { goal: Goal }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [text, setText] = useState("");
+  // A read-only demo account sees progress and milestones but can't change them.
+  const readOnly = useReadOnly();
   const prog = goalProgress(goal, tasks);
   const left = goal.targetDate ? diffDaysKey(goal.targetDate, todayKey()) : null;
   const linked = projects.filter((p) => goal.projectIds.includes(p.id));
@@ -61,7 +64,7 @@ function GoalCard({ goal }: { goal: Goal }) {
             ))}
           </div>
         </div>
-        <Menu>
+        <Writable><Menu>
           <MenuTrigger asChild><Button size="iconSm" variant="ghost" aria-label={`Actions for ${goal.title}`}><MoreHorizontal /></Button></MenuTrigger>
           <MenuContent>
             <MenuItem onSelect={() => setEditing(true)}><Pencil /> Edit</MenuItem>
@@ -71,7 +74,7 @@ function GoalCard({ goal }: { goal: Goal }) {
             <MenuSeparator />
             <MenuItem danger onSelect={() => setConfirm(true)}><Trash2 /> Delete</MenuItem>
           </MenuContent>
-        </Menu>
+        </Menu></Writable>
       </div>
       <div className="mt-3">
         <div className="mb-1 flex justify-between text-xs text-muted">
@@ -83,18 +86,18 @@ function GoalCard({ goal }: { goal: Goal }) {
       <ul className="mt-3 space-y-px">
         {goal.milestones.map((m) => (
           <li key={m.id} className="group flex items-center gap-2 rounded-md py-1">
-            <Checkbox checked={!!m.doneAt} label={m.title} onCheckedChange={(v) => dispatch({ type: "milestone.update", id: m.id, patch: { doneAt: v ? nowIso() : null } })} />
+            <fieldset disabled={readOnly} className="contents"><Checkbox checked={!!m.doneAt} label={m.title} onCheckedChange={(v) => dispatch({ type: "milestone.update", id: m.id, patch: { doneAt: v ? nowIso() : null } })} /></fieldset>
             <span className={cn("min-w-0 flex-1 truncate text-[13px]", m.doneAt && "text-faint line-through")}>{m.title}</span>
-            <Button size="iconSm" variant="ghost" aria-label={`Remove ${m.title}`} className="opacity-50 group-hover:opacity-100" onClick={() => dispatch({ type: "milestone.delete", id: m.id })}><X /></Button>
+            {!readOnly && <Button size="iconSm" variant="ghost" aria-label={`Remove ${m.title}`} className="opacity-50 group-hover:opacity-100" onClick={() => dispatch({ type: "milestone.delete", id: m.id })}><X /></Button>}
           </li>
         ))}
       </ul>
-      <div className="mt-1.5 flex items-center gap-2">
+      {!readOnly && <div className="mt-1.5 flex items-center gap-2">
         <Plus className="size-3.5 shrink-0 text-faint" />
         <input aria-label={`Add milestone to ${goal.title}`} value={text} placeholder="Add a milestone" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addMilestone(); } }} onBlur={addMilestone} className="h-7 min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-faint focus:outline-none" />
         {goal.milestones.length === 0 && <Button size="sm" variant="ghost" onClick={suggest}><Wand2 /> Suggest steps</Button>}
-      </div>
-      {prog.percent === 100 && goal.status === "active" && prog.total > 0 && (
+      </div>}
+      {!readOnly && prog.percent === 100 && goal.status === "active" && prog.total > 0 && (
         <div className="mt-3 flex items-center justify-between rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-[13px]">
           <span>Every step is done.</span>
           <Button size="sm" variant="primary" onClick={() => dispatch({ type: "goal.update", id: goal.id, patch: { status: "achieved" } })}><Check /> Mark achieved</Button>
@@ -113,11 +116,11 @@ export default function GoalsPage() {
   const list = useMemo(() => goals.filter((g) => g.status === view).sort((a, b) => (a.targetDate ?? "9").localeCompare(b.targetDate ?? "9")), [goals, view]);
   return (
     <>
-      <PageHeader title="Goals" subtitle="The long game, broken into steps." actions={<><Segmented value={view} onChange={setView} options={[{ value: "active", label: "Active" }, { value: "achieved", label: "Achieved" }, { value: "dropped", label: "Dropped" }]} /><Button variant="primary" onClick={() => setCreating(true)}><Plus /> New goal</Button></>} />
+      <PageHeader title="Goals" subtitle="The long game, broken into steps." actions={<><Segmented value={view} onChange={setView} options={[{ value: "active", label: "Active" }, { value: "achieved", label: "Achieved" }, { value: "dropped", label: "Dropped" }]} /><Writable><Button variant="primary" onClick={() => setCreating(true)}><Plus /> New goal</Button></Writable></>} />
       {list.length ? (
         <div className="grid gap-3 lg:grid-cols-2">{list.map((g) => <GoalCard key={g.id} goal={g} />)}</div>
       ) : (
-        <Card><Empty icon={<GoalIcon />} title={view === "active" ? "No active goals" : `No ${view} goals`} body={view === "active" ? "Set a target date, add milestones and link projects to track real progress." : undefined} action={view === "active" ? <Button variant="primary" onClick={() => setCreating(true)}>Set your first goal</Button> : undefined} /></Card>
+        <Card><Empty icon={<GoalIcon />} title={view === "active" ? "No active goals" : `No ${view} goals`} body={view === "active" ? "Set a target date, add milestones and link projects to track real progress." : undefined} action={view === "active" ? <Writable><Button variant="primary" onClick={() => setCreating(true)}>Set your first goal</Button></Writable> : undefined} /></Card>
       )}
       <GoalDialog open={creating} onOpenChange={setCreating} />
     </>

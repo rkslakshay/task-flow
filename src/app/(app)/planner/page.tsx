@@ -7,7 +7,7 @@ import { TaskCheck } from "@/components/tasks/task-row";
 import { Badge, Button, Card, CardHeader, Checkbox, cn, Empty, PageHeader, Progress, Segmented, Tip } from "@/components/ui";
 import { nowIso, rescheduleOverdue } from "@/lib/client/actions";
 import { overdueTasks } from "@/lib/analytics";
-import { dispatch, useData } from "@/lib/client/store";
+import { dispatch, useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import type { Command } from "@/lib/commands";
 import { addDaysKey, allDayIso, format, formatMinutes, fromKey, isoAt, todayKey } from "@/lib/dates";
@@ -25,6 +25,8 @@ export default function PlannerPage() {
   const days = useMemo(() => forecast(tasks, today, 7, settings), [tasks, today, settings]);
   const suggested = plan.slots.filter((s) => !s.fixed);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  // A read-only demo account sees the same suggested plan, as a preview it can't apply.
+  const readOnly = useReadOnly();
   const taskOf = (id: string) => tasks.find((t) => t.id === id);
   const overdueCount = useMemo(() => overdueTasks(tasks).length, [tasks]);
 
@@ -41,7 +43,7 @@ export default function PlannerPage() {
       }
       return { type: "task.update", id: s.taskId, patch: patch as never, at };
     });
-    dispatch(...cmds);
+    if (!dispatch(...cmds)) return;
     setExcluded(new Set());
     toast.success(`${chosen.length} task${chosen.length === 1 ? "" : "s"} scheduled`, {
       action: {
@@ -70,7 +72,7 @@ export default function PlannerPage() {
     <>
       <PageHeader
         title="Day Planner"
-        subtitle="A suggested order. Nothing changes until you apply it."
+        subtitle={readOnly ? "A suggested order, shown as a preview: this shared demo account can't apply it." : "A suggested order. Nothing changes until you apply it."}
         actions={<Segmented value={offset} onChange={setOffset} options={[{ value: "0", label: "Today" }, { value: "1", label: "Tomorrow" }]} />}
       />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -79,10 +81,14 @@ export default function PlannerPage() {
             <div role="status" data-testid="overdue-banner" className="flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger/8 px-4 py-3 text-[13px]">
               <AlertTriangle className="size-4 shrink-0 text-danger" />
               <p className="min-w-0 flex-1 basis-[16rem]">
-                <span className="font-medium">{overdueCount} overdue task{overdueCount === 1 ? "" : "s"}.</span> <span className="text-muted">Move them all at once; times still ahead are kept.</span>
+                <span className="font-medium">{overdueCount} overdue task{overdueCount === 1 ? "" : "s"}.</span> <span className="text-muted">{readOnly ? "They can't be moved in this read-only demo." : "Move them all at once; times still ahead are kept."}</span>
               </p>
-              <Button size="sm" onClick={() => rescheduleOverdue(today)}>Move to today</Button>
-              <Button size="sm" onClick={() => rescheduleOverdue(addDaysKey(today, 1))}>Move to tomorrow</Button>
+              {!readOnly && (
+                <>
+                  <Button size="sm" onClick={() => rescheduleOverdue(today)}>Move to today</Button>
+                  <Button size="sm" onClick={() => rescheduleOverdue(addDaysKey(today, 1))}>Move to tomorrow</Button>
+                </>
+              )}
             </div>
           )}
           {plan.afterHours && (
@@ -104,7 +110,7 @@ export default function PlannerPage() {
             <CardHeader
               title={`Suggested plan for ${format(fromKey(day), "EEEE, MMM d")}`}
               subtitle={`${settings.workStart} to ${settings.workEnd}, ${formatMinutes(plan.capacityMinutes)} capacity`}
-              action={suggested.length > 0 ? <Button size="sm" variant="primary" disabled={!chosenCount} onClick={apply}><CalendarCheck /> Apply {chosenCount}</Button> : undefined}
+              action={suggested.length === 0 ? undefined : readOnly ? <span data-testid="plan-preview"><Badge>Preview only</Badge></span> : <Button size="sm" variant="primary" disabled={!chosenCount} onClick={apply}><CalendarCheck /> Apply {chosenCount}</Button>}
             />
             <div className="px-4 pb-2">
               <Progress value={loadPct} color={loadPct > 100 ? "var(--danger)" : undefined} label="Planned time as a share of capacity" />
@@ -118,7 +124,7 @@ export default function PlannerPage() {
                     <li key={s.taskId} className={cn("flex items-start gap-3 px-4 py-2.5", excluded.has(s.taskId) && "opacity-45")}>
                       {s.fixed ? (
                         <Tip label="Already scheduled: the plan works around it"><span className="mt-0.5"><Lock className="size-3.5 text-faint" /></span></Tip>
-                      ) : (
+                      ) : readOnly ? null : (
                         <Checkbox className="mt-0.5" label={`Include ${s.title}`} checked={!excluded.has(s.taskId)} onCheckedChange={(v) => setExcluded((prev) => { const n = new Set(prev); if (v) n.delete(s.taskId); else n.add(s.taskId); return n; })} />
                       )}
                       <span className="tabular w-16 shrink-0 pt-px text-xs text-muted">{formatSlot(s.startMin)}</span>
@@ -147,7 +153,7 @@ export default function PlannerPage() {
                   <li key={u.task.id} className="flex items-center gap-3 px-4 py-2">
                     <button type="button" className="min-w-0 flex-1 truncate text-left text-[13px] hover:underline" onClick={() => useUI.getState().openTask(u.task.id)}>{u.task.title}</button>
                     <span className="tabular shrink-0 text-xs text-faint">{formatMinutes(u.minutes)}</span>
-                    <Button size="sm" variant="ghost" onClick={() => moveToTomorrow(u.task.id)}><ArrowRight /> Next day</Button>
+                    {!readOnly && <Button size="sm" variant="ghost" onClick={() => moveToTomorrow(u.task.id)}><ArrowRight /> Next day</Button>}
                   </li>
                 ))}
               </ul>

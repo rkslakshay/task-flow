@@ -10,7 +10,7 @@ import { SmartCapture } from "@/components/tasks/smart-capture";
 import { TaskRow } from "@/components/tasks/task-row";
 import { buttonStyles, Card, CardHeader, cn, Empty, Stat } from "@/components/ui";
 import { dailyCompletion, focusStats, overdueTasks, productivityStreak } from "@/lib/analytics";
-import { dispatch, useData } from "@/lib/client/store";
+import { dispatch, useData, useReadOnly } from "@/lib/client/store";
 import { addDaysKey, at, dayKey, dueDay, format, formatMinutes, now, todayKey } from "@/lib/dates";
 import { habitDueToday, habitStats } from "@/lib/habits";
 import { openTasks, scoreTask } from "@/lib/planner";
@@ -75,6 +75,8 @@ export default function Dashboard() {
   }, [tasks, today, settings]);
 
   const f = useMemo(() => focusStats(focus, today), [focus, today]);
+  // A read-only demo account sees today's habits but can't tick them.
+  const readOnly = useReadOnly();
   const activeHabits = useMemo(() => habits.filter((h) => !h.archivedAt), [habits]);
   const firstName = user.name.split(/\s+/)[0];
   const clock = now();
@@ -162,8 +164,9 @@ export default function Dashboard() {
                     <button
                       type="button"
                       aria-pressed={done}
+                      disabled={readOnly}
                       onClick={() => dispatch({ type: "habit.log", habitId: h.id, date: today, done: !done })}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                      className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors", readOnly ? "cursor-default" : "hover:bg-surface-2")}
                     >
                       <span className={cn("flex size-7 items-center justify-center rounded-lg border transition-colors")} style={{ borderColor: `${h.color}55`, background: done ? h.color : `${h.color}14`, color: done ? "#0b0c0e" : h.color }}>
                         <EntityIcon name={h.icon} className="size-3.5" />

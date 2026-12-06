@@ -21,7 +21,8 @@
     "db:seed": "tsx scripts/seed.mts",
     "icons": "node scripts/generate-icons.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "screenshots": "tsx scripts/capture-screenshots.mts"
+    "screenshots": "tsx scripts/capture-screenshots.mts",
+    "test:remote": "vitest run --config vitest.remote.config.mts"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

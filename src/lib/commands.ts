@@ -1,4 +1,5 @@
 import { z } from "zod";
+import "./zod-config";
 import type { AppData, Task } from "./types";
 
 /**

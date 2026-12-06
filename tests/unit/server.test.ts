@@ -13,7 +13,7 @@ const { checkThrottle, clearThrottle, hashSecret, hashToken, newRecoveryKey, rec
 
 const at = "2026-11-07T10:00:00.000Z";
 const dir = mkdtempSync(path.join(tmpdir(), "taskflow-test-"));
-const holder = createDb(`file:${path.join(dir, "test.db").replace(/\\/g, "/")}`);
+const holder = await createDb(`file:${path.join(dir, "test.db").replace(/\\/g, "/")}`);
 const db: DB = holder.db;
 
 const ALICE = "user-alice";

@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { eq, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb, schema, type DB } from "@/db";
+import { clearLimit, countHit, underLimit } from "./rate-limit";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer>;
 
@@ -103,24 +104,8 @@ export async function deleteCurrentSession() {
   await db.delete(schema.sessions).where(eq(schema.sessions.id, hashToken(token)));
 }
 
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_ATTEMPTS = 10;
-
-/** Throttles repeated failures per account. Returns false once the limit is reached. */
-export async function checkThrottle(db: DB, key: string): Promise<boolean> {
-  const row = (await db.select().from(schema.loginAttempts).where(eq(schema.loginAttempts.key, key)).limit(1))[0];
-  if (!row) return true;
-  if (Date.now() - Date.parse(row.windowStart) > WINDOW_MS) {
-    await db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.key, key));
-    return true;
-  }
-  return row.count < MAX_ATTEMPTS;
-}
-
-export async function recordFailure(db: DB, key: string) {
-  const row = (await db.select().from(schema.loginAttempts).where(eq(schema.loginAttempts.key, key)).limit(1))[0];
-  if (!row) await db.insert(schema.loginAttempts).values({ key, count: 1, windowStart: new Date().toISOString() });
-  else await db.update(schema.loginAttempts).set({ count: row.count + 1 }).where(eq(schema.loginAttempts.key, key));
-}
-
-export const clearThrottle = (db: DB, key: string) => db.delete(schema.loginAttempts).where(eq(schema.loginAttempts.key, key));
+/** Per-account failure throttle (10 per 15 minutes), on the atomic database counters in rate-limit.ts. */
+const throttle = (key: string) => ({ key, max: 10, windowMs: 15 * 60 * 1000 });
+export const checkThrottle = (db: DB, key: string) => underLimit(db, throttle(key));
+export const recordFailure = (db: DB, key: string) => countHit(db, throttle(key));
+export const clearThrottle = (db: DB, key: string) => clearLimit(db, key);

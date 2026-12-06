@@ -1,11 +1,12 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { AlarmClock, AlertTriangle, Bell, CheckCheck, Info, Repeat, Timer, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Button, Card, cn, Empty, PageHeader } from "@/components/ui";
 import { nowIso } from "@/lib/client/actions";
-import { dispatch, useData } from "@/lib/client/store";
+import { dispatch, isReadOnly, useData } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { at, format } from "@/lib/dates";
 import type { AppNotification, NotificationType } from "@/lib/types";
@@ -25,7 +26,8 @@ export default function NotificationsPage() {
   const unread = list.filter((n) => !n.readAt).length;
 
   const open = (n: AppNotification) => {
-    if (!n.readAt) dispatch({ type: "notification.read", id: n.id, at: nowIso() });
+    // A read-only demo account can open a notification, but its read state isn't saved.
+    if (!n.readAt && !isReadOnly()) dispatch({ type: "notification.read", id: n.id, at: nowIso() });
     if (!n.href) return;
     const taskId = new URL(n.href, location.origin).searchParams.get("task");
     if (taskId) useUI.getState().openTask(taskId);
@@ -39,8 +41,10 @@ export default function NotificationsPage() {
         subtitle={unread ? `${unread} unread` : "You're all caught up"}
         actions={list.length > 0 ? (
           <>
-            <Button size="sm" disabled={!unread} onClick={() => dispatch({ type: "notification.readAll", at: nowIso() })}><CheckCheck /> Mark all read</Button>
-            <Button size="sm" onClick={() => dispatch({ type: "notification.clear", at: nowIso() })}><Trash2 /> Clear</Button>
+            <Writable>
+              <Button size="sm" disabled={!unread} onClick={() => dispatch({ type: "notification.readAll", at: nowIso() })}><CheckCheck /> Mark all read</Button>
+              <Button size="sm" onClick={() => dispatch({ type: "notification.clear", at: nowIso() })}><Trash2 /> Clear</Button>
+            </Writable>
           </>
         ) : undefined}
       />
@@ -55,7 +59,7 @@ export default function NotificationsPage() {
                   {n.body && <p className="truncate text-xs text-muted">{n.body}</p>}
                   <p className="tabular mt-0.5 text-[11px] text-faint">{format(at(n.createdAt), "MMM d, h:mm a")}</p>
                 </button>
-                <Button size="iconSm" variant="ghost" aria-label={`Dismiss ${n.title}`} className="opacity-60 group-hover:opacity-100" onClick={() => dispatch({ type: "notification.delete", id: n.id, at: nowIso() })}><X /></Button>
+                <Writable><Button size="iconSm" variant="ghost" aria-label={`Dismiss ${n.title}`} className="opacity-60 group-hover:opacity-100" onClick={() => dispatch({ type: "notification.delete", id: n.id, at: nowIso() })}><X /></Button></Writable>
               </li>
             ))}
           </ul>

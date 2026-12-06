@@ -9,7 +9,7 @@ import { Button, buttonStyles, Card, CardHeader, Checkbox, cn, ColorPicker, Conf
 import { isBackup } from "@/lib/backup";
 import { newId } from "@/lib/client/actions";
 import { permission, requestPermission } from "@/lib/client/notify";
-import { clearLocalData, dispatch, refresh, useData, useStore } from "@/lib/client/store";
+import { clearLocalData, dispatch, refresh, useData, useReadOnly, useStore } from "@/lib/client/store";
 import { at, browserZone, format } from "@/lib/dates";
 import { PALETTE, PRIORITIES, type Settings } from "@/lib/types";
 
@@ -287,6 +287,7 @@ function readPreview(file: File, text: string, userId: string): BackupPreview {
 }
 
 function DataSection() {
+  const readOnly = useReadOnly();
   const fileRef = useRef<HTMLInputElement>(null);
   const userId = useData((d) => d.user.id);
   const [preview, setPreview] = useState<BackupPreview | null>(null);
@@ -346,7 +347,7 @@ function DataSection() {
           >
             <Download /> Download backup
           </a>
-          <Button onClick={() => fileRef.current?.click()}><Upload /> Import or restore</Button>
+          <Button disabled={readOnly} title={readOnly ? "Not available in a shared demo account" : undefined} onClick={() => fileRef.current?.click()}><Upload /> Import or restore</Button>
         </div>
         <input
           ref={fileRef}
@@ -404,6 +405,7 @@ function DataSection() {
 }
 
 function AccountSection() {
+  const readOnly = useReadOnly();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [keyPw, setKeyPw] = useState("");
@@ -413,6 +415,12 @@ function AccountSection() {
   return (
     <Card>
       <CardHeader title="Account and security" />
+      {readOnly ? (
+        <div className="flex flex-wrap items-center gap-3 px-4 pb-4">
+          <p className="flex-1 text-[13px] text-muted">This shared demo account&apos;s password, recovery key and deletion are locked so every visitor can use it.</p>
+          <Button onClick={() => void signOut("/demo")}><LogOut /> Sign out</Button>
+        </div>
+      ) : (
       <div className="space-y-5 px-4 pb-4">
         <form
           className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
@@ -462,6 +470,7 @@ function AccountSection() {
           </div>
         </div>
       </div>
+      )}
       <Confirm
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -483,14 +492,25 @@ function AccountSection() {
 }
 
 export default function SettingsPage() {
+  const readOnly = useReadOnly();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="Settings" subtitle="Your profile, preferences and data." />
-      <ProfileSection />
-      <AppearanceSection />
-      <PreferencesSection />
-      <NotificationSection />
-      <OrganiseSection />
+      {readOnly && (
+        <p data-testid="settings-read-only" className="rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-[13px] text-muted">
+          You can look through every setting, but a shared demo account can&apos;t change them. Downloading a backup still works.
+        </p>
+      )}
+      {/* A disabled fieldset disables every control inside it, however each one is built. The
+          dimming applies only while it is disabled (a read-only demo account), and covers the
+          controls that have no disabled look of their own: switches and colour swatches. */}
+      <fieldset disabled={readOnly} data-testid="settings-fieldset" className="min-w-0 space-y-4 disabled:[&_button:disabled]:opacity-45 disabled:[&_input:disabled]:opacity-60 disabled:[&_button:disabled]:saturate-50">
+        <ProfileSection />
+        <AppearanceSection />
+        <PreferencesSection />
+        <NotificationSection />
+        <OrganiseSection />
+      </fieldset>
       <DataSection />
       <AccountSection />
     </div>

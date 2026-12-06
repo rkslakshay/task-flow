@@ -65,7 +65,7 @@ Then open <http://localhost:3000> and choose **Explore the demo**. The `db:seed`
 
 ## Screenshots
 
-All screenshots are of the running app with the included demo data, captured by `npm run screenshots` (see [DEMO_GUIDE.md](DEMO_GUIDE.md#regenerating-the-screenshots)).
+All 15 screenshots are of the running app with the included demo data, captured by `npm run screenshots` from a temporary database that is deleted afterwards (see [DEMO_GUIDE.md](DEMO_GUIDE.md#regenerating-the-screenshots)).
 
 | | |
 | --- | --- |
@@ -75,6 +75,7 @@ All screenshots are of the running app with the included demo data, captured by 
 | ![Focus timer](portfolio/screenshots/08-focus.png) Focus timer | ![Habits](portfolio/screenshots/09-habits.png) Habits |
 | ![Goals](portfolio/screenshots/10-goals.png) Goals | ![Analytics](portfolio/screenshots/11-analytics.png) Analytics |
 | ![First-run checklist](portfolio/screenshots/13-first-run-onboarding.png) First-run checklist | <img src="portfolio/screenshots/12-mobile-dashboard.png" alt="Dashboard on a phone" width="220"> Phone layout |
+| ![Inbox](portfolio/screenshots/14-inbox.png) Inbox | ![Settings](portfolio/screenshots/15-settings.png) Settings |
 
 ## Tech stack
 
@@ -150,8 +151,9 @@ Then open <http://localhost:3000/demo> (or click **Explore the demo** on the lan
 - **One click, local only.** The demo page and the list under the sign-in form open an account without a password, but only in *local demo mode*: by default, when the app is opened on the computer it runs on (`localhost`, `127.0.0.1` or `::1`). The shared password is not shown on any page.
 - **Choosing deliberately.** Set `TASKFLOW_DEMO_MODE=on` to offer one-click demo sign-in on any address (a public demo server), or `TASKFLOW_DEMO_MODE=off` to turn it off. If you put TaskFlow behind a reverse proxy, set it explicitly, because a proxy may forward requests as `localhost`.
 - **Password sign-in** also works: every demo account uses `taskflow-demo`. This is a **demo-only** password, published on purpose; the accounts hold generated sample data. Never put real information in them, and never reuse that password anywhere else.
+- **Read-only.** The demo accounts are shared, so they can be explored but not changed: every screen, search, filter and analytics view works, and the server refuses every change with a clear message. Accounts you create yourself are fully editable.
 - **Separate data.** Each account sees only its own records. Opening a demo account first signs out and clears what this browser cached, and the account menu has *Switch demo account* to go back to the picker.
-- **Resetting.** Running `npm run db:seed` again recreates all five from scratch. It never touches any other account, and nothing about the demo appears on an install where it was never run.
+- **Refreshing.** Running `npm run db:seed` again recreates all five from scratch, with dates relative to today. It never touches any other account, and nothing about the demo appears on an install where it was never run.
 
 A guided walkthrough for each persona is in [DEMO_GUIDE.md](DEMO_GUIDE.md).
 
@@ -268,17 +270,21 @@ TaskFlow needs Node.js and nothing else: no database server, no API keys, no `.e
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Development server (service worker off) |
+| `npm run dev` | Development server (service worker off), on the local SQLite file `data/taskflow.db` |
 | `npm run build`, `npm start` | Production build and server |
 | `npm run verify` | Types, lint, unit tests and build |
 | `npm test` | Unit and integration tests |
 | `npm run test:e2e` | Browser tests on Chromium, Firefox and WebKit against the production build (run `npm run build` first; about 15 minutes) |
+| `npm run test:remote` | Opt-in tests against a disposable Turso database named in the Git-ignored `.env.remote-test` (see [DATABASE_SETUP.md](DATABASE_SETUP.md#remote-integration-tests-opt-in)); never part of `npm test` |
 | `npm run db:backup` | Consistent copy of the database into `backups/` |
 | `npm run db:seed` | Optional five demo accounts, opened from `/demo` |
-| `npm run screenshots` | Re-captures `portfolio/screenshots/` from a separate throwaway database (run `npm run build` first) |
+| `npm run db:migrate` | Applies database migrations (automatic for a local file; add `-- --remote --confirm-host=<host>` for Turso) |
+| `npm run screenshots` | Re-captures all 15 images in `portfolio/screenshots/` and the nine landing images in `public/screens/`, from a new temporary database that is deleted afterwards; never uses `data/` or `backups/` (run `npm run build` first) |
 
 ## Documentation
 
+- [DEPLOYMENT.md](DEPLOYMENT.md): optional free hosting on Vercel (Mumbai, `bom1`) with a Turso database (prepared, not yet deployed; automatic deploys off)
+- [DATABASE_SETUP.md](DATABASE_SETUP.md): local SQLite and Turso, migrations, seeding, deletes, backups
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): what TaskFlow is, who it is for, and its scope
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, the sync model, security, trade-offs
 - [DEMO_GUIDE.md](DEMO_GUIDE.md): the five personas, a guided tour and a short demo script

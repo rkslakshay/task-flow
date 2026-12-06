@@ -128,7 +128,7 @@ function RecoveryKeyPanel({ recoveryKey, title, body }: { recoveryKey: string; t
   );
 }
 
-export function RegisterForm() {
+export function RegisterForm({ mode = "open" }: { mode?: "open" | "invite" | "closed" }) {
   const [error, setError] = useState<string | null>(null);
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
   const { register, handleSubmit, formState } = useForm<z.input<typeof registerSchema>>({ resolver: zodResolver(registerSchema) });
@@ -136,6 +136,18 @@ export function RegisterForm() {
   const hydrated = useHydrated();
   if (recoveryKey) {
     return <RecoveryKeyPanel recoveryKey={recoveryKey} title="Save your recovery key" body="TaskFlow does not send email, so this key is the only way to reset a forgotten password. It will not be shown again." />;
+  }
+  if (mode === "closed") {
+    return (
+      <Card className="p-6" data-testid="registration-closed">
+        <h1 className="text-base font-semibold">Sign-ups are closed</h1>
+        <p className="mt-1 text-[13px] text-muted">This TaskFlow server is not accepting new accounts. If you were invited, ask the owner for an invite link, or explore the shared demo accounts.</p>
+        <div className="mt-4 flex justify-between text-[13px]">
+          <Link href="/demo" className="text-muted hover:text-ink">Explore the demo</Link>
+          <Link href="/login" className="text-muted hover:text-ink">Sign in</Link>
+        </div>
+      </Card>
+    );
   }
   return (
     <Card className="p-6">
@@ -165,6 +177,11 @@ export function RegisterForm() {
         <Field label="Password" error={errors.password?.message} hint="At least 8 characters">
           <Input type="password" autoComplete="new-password" {...register("password")} />
         </Field>
+        {mode === "invite" && (
+          <Field label="Invite code" error={errors.inviteCode?.message} hint="Sign-ups on this server need an invite code from its owner.">
+            <Input autoComplete="off" spellCheck={false} {...register("inviteCode")} />
+          </Field>
+        )}
         {error ? <p role="alert" className="text-[13px] text-danger">{error}</p> : null}
         <Button type="submit" variant="primary" className="w-full" disabled={isSubmitting || !hydrated}>
           {isSubmitting ? "Creating account..." : "Create account"}

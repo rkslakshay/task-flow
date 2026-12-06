@@ -1,5 +1,6 @@
 "use client";
 
+import { Writable } from "@/components/writable";
 import { Archive, ChevronLeft, ChevronRight, Flame, MoreHorizontal, Pencil, Plus, Repeat, Trash2, Trophy } from "lucide-react";
 import { readableOn } from "@/components/styles";
 import { useMemo, useState } from "react";
@@ -7,7 +8,7 @@ import { HabitDialog } from "@/components/forms";
 import { EntityIcon } from "@/components/icons";
 import { Button, Card, CardHeader, cn, Confirm, Empty, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, PageHeader, Progress, Stat } from "@/components/ui";
 import { nowIso } from "@/lib/client/actions";
-import { dispatch, useData } from "@/lib/client/store";
+import { dispatch, useData, useReadOnly } from "@/lib/client/store";
 import { addDaysKey, format, fromKey, lastNDays, todayKey, weekStartKey } from "@/lib/dates";
 import { habitStats } from "@/lib/habits";
 import type { Habit, HabitLog } from "@/lib/types";
@@ -15,6 +16,8 @@ import type { Habit, HabitLog } from "@/lib/types";
 const toggle = (habitId: string, date: string, done: boolean) => dispatch({ type: "habit.log", habitId, date, done });
 
 function HabitCalendar({ habit, logs, weekStart }: { habit: Habit; logs: HabitLog[]; weekStart: number }) {
+  // A read-only demo account sees its history but can't tick days.
+  const readOnly = useReadOnly();
   const today = todayKey();
   const [monthOffset, setMonthOffset] = useState(0);
   const [y, m] = today.split("-").map(Number);
@@ -41,11 +44,11 @@ function HabitCalendar({ habit, logs, weekStart }: { habit: Habit; logs: HabitLo
             <button
               key={d}
               type="button"
-              disabled={future}
+              disabled={future || readOnly}
               aria-label={`${format(fromKey(d), "MMMM d")}: ${done ? "done" : "not done"}`}
               aria-pressed={done}
               onClick={() => toggle(habit.id, d, !done)}
-              className={cn("tabular aspect-square rounded-md text-[11px] transition-colors", d.slice(0, 7) !== month && "opacity-35", future ? "cursor-default text-faint" : "hover:ring-1 hover:ring-line-strong", !done && "bg-surface-2/60 text-muted", d === today && "ring-1 ring-ink/40")}
+              className={cn("tabular aspect-square rounded-md text-[11px] transition-colors", d.slice(0, 7) !== month && "opacity-35", future ? "cursor-default text-faint" : readOnly ? "cursor-default" : "hover:ring-1 hover:ring-line-strong", !done && "bg-surface-2/60 text-muted", d === today && "ring-1 ring-ink/40")}
               style={done ? { background: habit.color, color: readableOn(habit.color) } : undefined}
             >
               {Number(d.slice(8))}
@@ -59,6 +62,7 @@ function HabitCalendar({ habit, logs, weekStart }: { habit: Habit; logs: HabitLo
 
 function HabitCard({ habit, logs, weekStart, selected, onSelect }: { habit: Habit; logs: HabitLog[]; weekStart: number; selected: boolean; onSelect: () => void }) {
   const today = todayKey();
+  const readOnly = useReadOnly();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const s = habitStats(habit, logs, today, weekStart);
@@ -73,7 +77,7 @@ function HabitCard({ habit, logs, weekStart, selected, onSelect }: { habit: Habi
           <p className="text-xs text-faint">{habit.frequency === "daily" ? "Every day" : `${s.thisWeek} of ${habit.weeklyTarget} this week`}</p>
         </div>
         <span className="tabular flex items-center gap-1 text-[13px] font-medium" aria-label={`Current streak ${s.current} ${s.unit}`}><Flame className="size-3.5 text-accent" />{s.current}</span>
-        <Menu>
+        <Writable><Menu>
           <MenuTrigger asChild><Button size="iconSm" variant="ghost" aria-label={`Actions for ${habit.name}`} onClick={(e) => e.stopPropagation()}><MoreHorizontal /></Button></MenuTrigger>
           <MenuContent onClick={(e) => e.stopPropagation()}>
             <MenuItem onSelect={() => setEditing(true)}><Pencil /> Edit</MenuItem>
@@ -81,13 +85,13 @@ function HabitCard({ habit, logs, weekStart, selected, onSelect }: { habit: Habi
             <MenuSeparator />
             <MenuItem danger onSelect={() => setConfirm(true)}><Trash2 /> Delete</MenuItem>
           </MenuContent>
-        </Menu>
+        </Menu></Writable>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1" onClick={(e) => e.stopPropagation()}>
         {week.map((d) => {
           const done = logged.has(d);
           return (
-            <button key={d} type="button" aria-pressed={done} aria-label={`${habit.name} on ${format(fromKey(d), "EEEE")}`} onClick={() => toggle(habit.id, d, !done)} className={cn("flex flex-col items-center gap-1 rounded-lg py-1.5 transition-colors hover:bg-surface-2", d === today && "bg-surface-2/70")}>
+            <button key={d} type="button" disabled={readOnly} aria-pressed={done} aria-label={`${habit.name} on ${format(fromKey(d), "EEEE")}`} onClick={() => toggle(habit.id, d, !done)} className={cn("flex flex-col items-center gap-1 rounded-lg py-1.5 transition-colors", readOnly ? "cursor-default" : "hover:bg-surface-2", d === today && "bg-surface-2/70")}>
               <span className="text-[10px] text-faint">{format(fromKey(d), "EEEEE")}</span>
               <span className={cn("size-5 rounded-full border transition-colors")} style={done ? { background: habit.color, borderColor: habit.color } : { borderColor: "var(--border-strong)" }} />
             </button>
@@ -120,7 +124,7 @@ export default function HabitsPage() {
 
   return (
     <>
-      <PageHeader title="Habits" subtitle="Small things, repeated." actions={<Button variant="primary" onClick={() => setCreating(true)}><Plus /> New habit</Button>} />
+      <PageHeader title="Habits" subtitle="Small things, repeated." actions={<Writable><Button variant="primary" onClick={() => setCreating(true)}><Plus /> New habit</Button></Writable>} />
       {active.length ? (
         <>
           <div className="mb-4 grid grid-cols-3 gap-3">
@@ -134,7 +138,7 @@ export default function HabitsPage() {
             </div>
             {selected && sel && (
               <Card className="self-start">
-                <CardHeader title={selected.name} subtitle="Click any past day to correct it" />
+                <CardHeader title={selected.name} subtitle={<Writable fallback="History for this habit (read-only demo)">Click any past day to correct it</Writable>} />
                 <div className="px-4 pb-4">
                   <HabitCalendar key={selected.id} habit={selected} logs={logs} weekStart={weekStart} />
                   <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -152,7 +156,7 @@ export default function HabitsPage() {
           </div>
         </>
       ) : (
-        <Card><Empty icon={<Repeat />} title="No habits yet" body="Pick something small you can do daily or a few times a week." action={<Button variant="primary" onClick={() => setCreating(true)}>Create your first habit</Button>} /></Card>
+        <Card><Empty icon={<Repeat />} title="No habits yet" body="Pick something small you can do daily or a few times a week." action={<Writable><Button variant="primary" onClick={() => setCreating(true)}>Create your first habit</Button></Writable>} /></Card>
       )}
       {archived.length > 0 && (
         <details className="mt-4 text-[13px]">
@@ -161,7 +165,7 @@ export default function HabitsPage() {
             {archived.map((h) => (
               <li key={h.id} className="flex items-center justify-between rounded-lg border border-line px-3 py-1.5">
                 <span className="truncate text-muted">{h.name}</span>
-                <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "habit.update", id: h.id, patch: { archivedAt: null } })}>Restore</Button>
+                <Writable><Button size="sm" variant="ghost" onClick={() => dispatch({ type: "habit.update", id: h.id, patch: { archivedAt: null } })}>Restore</Button></Writable>
               </li>
             ))}
           </ul>

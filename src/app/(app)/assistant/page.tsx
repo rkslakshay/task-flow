@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button, Card, cn, PageHeader } from "@/components/ui";
 import { respond, SUGGESTIONS, type AssistantAction, type AssistantReply } from "@/lib/assistant";
 import { createFromParsed, createTask, newId, nowIso, updateTask } from "@/lib/client/actions";
-import { dispatch, getData } from "@/lib/client/store";
+import { dispatch, getData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import type { Command } from "@/lib/commands";
 import { todayKey } from "@/lib/dates";
@@ -34,6 +34,8 @@ export default function AssistantPage() {
     setInput("");
   };
 
+  const readOnly = useReadOnly();
+
   const run = (a: AssistantAction, key: string) => {
     switch (a.kind) {
       case "navigate":
@@ -43,24 +45,26 @@ export default function AssistantPage() {
         useUI.getState().openTask(a.taskId);
         return;
       case "create-task":
-        createFromParsed(a.parsed, { inbox: !a.parsed.projectName });
+        // Only confirmed (and marked as done) when the change was actually applied.
+        if (!createFromParsed(a.parsed, { inbox: !a.parsed.projectName })) return;
         toast.success("Task added");
         break;
       case "create-tasks":
-        a.titles.forEach((title, i) => createTask({ title, position: Date.now() + i, inbox: true }));
+        if (!a.titles.map((title, i) => createTask({ title, position: Date.now() + i, inbox: true })).every(Boolean)) return;
         toast.success(`${a.titles.length} tasks added to your inbox`);
         break;
       case "create-goal": {
         const goalId = newId();
-        dispatch(
+        const created = dispatch(
           { type: "goal.create", data: { id: goalId, title: a.title, createdAt: nowIso() } },
           ...a.milestones.map((title, i): Command => ({ type: "milestone.create", data: { id: newId(), goalId, title, position: i } })),
         );
+        if (!created) return;
         toast.success("Goal created", { action: { label: "View", onClick: () => router.push("/goals") } });
         break;
       }
       case "set-priority":
-        updateTask(a.taskId, { priority: a.priority });
+        if (!updateTask(a.taskId, { priority: a.priority })) return;
         toast.success("Priority updated");
         break;
     }
@@ -95,6 +99,8 @@ export default function AssistantPage() {
                 {m.reply?.actions?.length ? (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {m.reply.actions.map((a, i) => {
+                      // A read-only demo account keeps suggestions that only go somewhere.
+                      if (readOnly && a.kind !== "navigate" && a.kind !== "open-task") return null;
                       const key = `${m.id}:${i}`;
                       const done = applied.has(key);
                       return (

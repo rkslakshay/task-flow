@@ -178,7 +178,15 @@ export const DEFAULT_SETTINGS: Settings = {
   onboardingDismissed: false,
 };
 
-export type Profile = { id: string; email: string; name: string; settings: Settings; createdAt: string };
+export type Profile = {
+  id: string;
+  email: string;
+  name: string;
+  settings: Settings;
+  createdAt: string;
+  /** A shared demo account: everything can be viewed, nothing is saved. Set by the server only. */
+  readOnly?: boolean;
+};
 
 export type AppData = {
   /** The account's data version when this copy was read; see users.dataVersion. */

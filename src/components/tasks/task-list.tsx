@@ -7,7 +7,7 @@ import { Archive, ArchiveRestore, Bookmark, BookmarkPlus, CheckCheck, CheckSquar
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cn, Confirm, Empty, Input, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, Segmented, Select } from "@/components/ui";
 import { archiveTasks, deleteTasks, newId, restoreTasks, setStatus, toggleDone, updateTask } from "@/lib/client/actions";
-import { dispatch, getData, useData } from "@/lib/client/store";
+import { dispatch, getData, useData, useReadOnly } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { EMPTY_FILTERS, filterTasks, positionBetween, sortTasks, type SortKey, type TaskFilters } from "@/lib/task-utils";
 import { PRIORITIES, STATUSES, type SavedView, type Status, type Task } from "@/lib/types";
@@ -125,6 +125,8 @@ const sameView = (a: TaskFilters, aSort: SortKey, b: SavedView) => aSort === b.s
 /** Named filter + sort combinations, stored with the account so every device has them. */
 function SavedViewsBar({ filters, sort, apply }: { filters: TaskFilters; sort: SortKey; apply: (v: SavedView | null) => void }) {
   const views = useData((d) => d.user.settings.savedViews ?? []);
+  // Saved views live in the account's settings: a read-only demo account can use, not change, them.
+  const readOnly = useReadOnly();
   const [name, setName] = useState("");
   const [open, setOpen] = useState(false);
   const current = views.find((v) => sameView(filters, sort, v));
@@ -133,7 +135,7 @@ function SavedViewsBar({ filters, sort, apply }: { filters: TaskFilters; sort: S
     const clean = name.trim();
     if (!clean) return;
     const view: SavedView = { id: newId(), name: clean, filters: { ...filters }, sort };
-    dispatch({ type: "settings.update", settings: { savedViews: [...views, view] } });
+    if (!dispatch({ type: "settings.update", settings: { savedViews: [...views, view] } })) return;
     setName("");
     setOpen(false);
   };
@@ -150,12 +152,14 @@ function SavedViewsBar({ filters, sort, apply }: { filters: TaskFilters; sort: S
             <Bookmark className="size-3" />
             {v.name}
           </button>
-          <button type="button" aria-label={"Delete view " + v.name} onClick={() => remove(v.id)} className="mr-1 rounded-full p-1 text-faint hover:bg-surface-3 hover:text-ink">
-            <X className="size-3" />
-          </button>
+          {!readOnly && (
+            <button type="button" aria-label={"Delete view " + v.name} onClick={() => remove(v.id)} className="mr-1 rounded-full p-1 text-faint hover:bg-surface-3 hover:text-ink">
+              <X className="size-3" />
+            </button>
+          )}
         </span>
       ))}
-      {!current && !isDefault && (
+      {!current && !isDefault && !readOnly && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button size="sm" variant="ghost"><BookmarkPlus /> Save view</Button>
@@ -211,7 +215,10 @@ export function TaskList({ projectId }: { projectId?: string }) {
     return () => window.removeEventListener("taskflow:apply-view", onApply);
   }, [projectId]);
   const [selected, setSelected] = useState<string[]>([]);
-  const [selecting, setSelecting] = useState(false);
+  const [selectingState, setSelecting] = useState(false);
+  // Bulk selection only exists to change tasks, so a read-only demo account never enters it.
+  const readOnly = useReadOnly();
+  const selecting = selectingState && !readOnly;
   const set = (p: Partial<TaskFilters>) => setFilters((f) => ({ ...f, ...p }));
 
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -279,7 +286,7 @@ export function TaskList({ projectId }: { projectId?: string }) {
         <Segmented value={filters.view} onChange={(v) => { set({ view: v }); clearSel(); }} options={[{ value: "active", label: "Open" }, { value: "completed", label: "Done" }, { value: "archived", label: "Archived" }]} />
         <FilterPopover f={filters} set={set} hideProject={!!projectId} />
         <Select ariaLabel="Sort tasks" className="w-40" value={sort} onValueChange={(v) => setSort(v as SortKey)} options={SORTS} />
-        <Button aria-pressed={selecting} className={selecting ? "border-accent/50" : undefined} onClick={() => (selecting ? clearSel() : setSelecting(true))}><CheckSquare /> Select</Button>
+        {!readOnly && <Button aria-pressed={selecting} className={selecting ? "border-accent/50" : undefined} onClick={() => (selecting ? clearSel() : setSelecting(true))}><CheckSquare /> Select</Button>}
       </div>
 
       {selecting && selected.length > 0 && <BulkBar ids={selected} clear={clearSel} archivedView={filters.view === "archived"} />}
@@ -310,13 +317,13 @@ export function TaskList({ projectId }: { projectId?: string }) {
             </div>
           )
         ) : (
-          <Empty icon={<CheckSquare />} title={emptyText} action={filters.view === "active" ? <Button variant="primary" onClick={() => useUI.getState().openQuickAdd(projectId ? { projectId } : undefined)}>New task</Button> : undefined} />
+          <Empty icon={<CheckSquare />} title={emptyText} action={filters.view === "active" && !readOnly ? <Button variant="primary" onClick={() => useUI.getState().openQuickAdd(projectId ? { projectId } : undefined)}>New task</Button> : undefined} />
         )}
       </Card>
       {shown.length < visible.length && (
         <Button className="mt-2 w-full" onClick={() => setLimit((l) => l + PAGE_SIZE * 2)}>Show more ({visible.length - shown.length} left)</Button>
       )}
-      {visible.length > 0 && <p className="tabular mt-2 px-1 text-xs text-faint">{visible.length} task{visible.length === 1 ? "" : "s"}{sort !== "manual" ? " · choose Manual order to drag and drop" : ""}</p>}
+      {visible.length > 0 && <p className="tabular mt-2 px-1 text-xs text-faint">{visible.length} task{visible.length === 1 ? "" : "s"}{sort !== "manual" && !readOnly ? " · choose Manual order to drag and drop" : ""}</p>}
     </div>
   );
 }

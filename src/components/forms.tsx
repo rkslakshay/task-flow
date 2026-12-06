@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import "@/lib/zod-config";
 import { HABIT_ICONS, IconPicker, PROJECT_ICONS } from "@/components/icons";
 import { Button, ColorPicker, Dialog, Field, Input, Select, Textarea } from "@/components/ui";
 import { newId, nowIso } from "@/lib/client/actions";

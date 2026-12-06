@@ -2,21 +2,35 @@
  * OPTIONAL demo accounts, for trying TaskFlow with history already in it. Creates five
  * clearly labelled accounts (see src/lib/demo-accounts.ts), each with its own projects,
  * tasks, habits, focus history and goal. Running it again recreates them from scratch.
- * It touches no other account, is never run automatically, and refuses remote databases.
- * Usage: npm run db:seed
+ * It touches no other account and is never run automatically.
+ *
+ *   Local file (default):  npm run db:seed
+ *   Remote (Turso):        npm run db:seed -- --remote --confirm-host=<host>
+ *
+ * A remote database must already be migrated (npm run db:migrate -- --remote ...). Each
+ * account is written in small transactions, to stay well inside Turso's 5-second limit for a
+ * transaction over HTTP. If a run stops part-way, running it again finishes the job cleanly.
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { inArray } from "drizzle-orm";
-import { createDb, databaseUrl, runMigrations, schema as s } from "../src/db";
+import { createDb, databaseUrl, runMigrations, schema as s, withDbRetry } from "../src/db";
+import { resolveDbTarget } from "../src/db/target";
 import type { Command } from "../src/lib/commands";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "../src/lib/demo-accounts";
 import { hashSecret } from "../src/lib/server/auth";
+import { deleteAccount } from "../src/lib/server/cascade";
 import { executeCommand } from "../src/lib/server/commands";
 
-if (!databaseUrl().startsWith("file:")) {
-  console.error("Seeding is only allowed on a local database.");
+let target;
+try {
+  target = resolveDbTarget(databaseUrl(), process.argv.slice(2), process.env);
+} catch (err) {
+  console.error((err as Error).message);
   process.exit(1);
 }
+/** Commands per transaction. Small enough for a remote round trip per statement to stay quick. */
+const CHUNK = 15;
 
 type Due = number | { day: number; hour: number };
 type OpenTask = { title: string; project?: number; priority?: number; due?: Due; status?: string; est?: number; label?: number; inbox?: boolean; checklist?: string[]; weekdays?: number[]; description?: string };
@@ -294,31 +308,56 @@ function commandsFor(p: Persona, rand: () => number): Command[] {
   return cmds;
 }
 
-const holder = createDb(databaseUrl());
-await runMigrations(holder);
+console.log(`Target: ${target.remote ? "REMOTE" : "local"} database ${target.label}`);
+const holder = await createDb(target.url, process.env.DATABASE_AUTH_TOKEN);
+if (target.remote) {
+  // Never change a remote schema from here: that is db:migrate's job, done deliberately.
+  const journal = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")) as { entries: unknown[] };
+  let applied = 0;
+  try {
+    applied = Number((await holder.client.execute("SELECT count(*) AS n FROM __drizzle_migrations")).rows[0].n);
+  } catch {
+    /* no migrations table: not migrated */
+  }
+  if (applied < journal.entries.length) {
+    console.error(`The remote database has ${applied} of ${journal.entries.length} migrations. Run npm run db:migrate -- --remote --confirm-host=${target.label} first.`);
+    holder.client.close();
+    process.exit(1);
+  }
+} else {
+  await runMigrations(holder);
+}
 const { db } = holder;
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const passwordHash = await hashSecret(DEMO_PASSWORD);
 
-// Recreate from scratch; the earlier single demo account is replaced too.
-await db.delete(s.users).where(inArray(s.users.email, [...DEMO_ACCOUNTS.map((a) => a.email), "demo@taskflow.test"]));
+// Recreate from scratch; the earlier single demo account is replaced too. Only these addresses
+// are ever looked up, so ordinary accounts are never read or changed. Their data is deleted
+// explicitly rather than by foreign-key cascades, which a remote database may not enforce.
+const previous = await db.select({ id: s.users.id, email: s.users.email }).from(s.users).where(inArray(s.users.email, [...DEMO_ACCOUNTS.map((a) => a.email), "demo@taskflow.test"]));
+for (const old of previous) await withDbRetry(() => db.transaction((tx) => deleteAccount(tx, old.id)));
+if (previous.length) console.log(`Removed ${previous.length} existing demo account(s).`);
 
 let seed = 1;
 for (const account of DEMO_ACCOUNTS) {
   const persona = PERSONAS.find((p) => p.email === account.email)!;
   const userId = randomUUID();
-  await db.insert(s.users).values({
+  const recoveryHash = await hashSecret(randomUUID());
+  await withDbRetry(() => db.insert(s.users).values({
     id: userId,
     email: account.email,
     name: account.name,
     passwordHash,
-    recoveryHash: await hashSecret(randomUUID()),
+    recoveryHash,
     settings: { timezone, onboardingDismissed: true },
-  });
+  }));
   const cmds = commandsFor(persona, random(seed++ * 7919));
-  await db.transaction(async (tx) => {
-    for (const c of cmds) await executeCommand(tx, userId, c);
-  });
+  for (let i = 0; i < cmds.length; i += CHUNK) {
+    const chunk = cmds.slice(i, i + CHUNK);
+    await withDbRetry(() => db.transaction(async (tx) => {
+      for (const c of chunk) await executeCommand(tx, userId, c);
+    }));
+  }
   console.log(`  ${account.name.padEnd(14)} ${account.email.padEnd(28)} ${cmds.length} records`);
 }
 holder.client.close();

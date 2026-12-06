@@ -36,6 +36,8 @@ type State = {
   loadError: string | null;
   sync: SyncStatus;
   lastSyncedAt: number | null;
+  /** The device copy in IndexedDB matches what is shown: a reload, even offline, reopens exactly this. */
+  saved: boolean;
 };
 
 export const useStore = create<State>(() => ({
@@ -46,6 +48,7 @@ export const useStore = create<State>(() => ({
   loadError: null,
   sync: "syncing",
   lastSyncedAt: null,
+  saved: true,
 }));
 
 const compute = (snapshot: AppData | null, pending: Command[]) => (snapshot ? pending.reduce(applyCommand, snapshot) : null);
@@ -64,21 +67,72 @@ function publish(partial: Partial<State>) {
  * The queue is also written synchronously to localStorage, so an edit is durable the
  * instant it is made, even if the page closes or reloads in the next millisecond.
  */
-let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
-
 function persist() {
+  if (cleared) return;
   const { pending } = useStore.getState();
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(pending));
   } catch {
     localStorage.removeItem(QUEUE_KEY); // over quota: IndexedDB's copy below becomes the source
   }
-  // Cloning the whole snapshot is the expensive part, so bursts of changes share one write.
-  if (snapshotTimer) clearTimeout(snapshotTimer);
-  snapshotTimer = setTimeout(() => {
-    const s = useStore.getState();
-    void set(CACHE_KEY, { snapshot: s.snapshot, pending: s.pending }).catch(() => {});
-  }, 250);
+  saveDeviceCopy();
+}
+
+/*
+ * The device copy (server snapshot + queue) in IndexedDB.
+ *
+ * A write starts as soon as anything changes; there is no fixed delay, because a page reloaded
+ * (or taken offline and reloaded) in that window used to reopen an older copy. Cloning the whole
+ * snapshot is the expensive part, so while one write is in progress, any further changes share a
+ * single follow-up write of the latest state. Writes run strictly one after another, so an older
+ * state can never land after a newer one.
+ */
+let saving: Promise<void> | null = null;
+let saveAgain = false;
+/**
+ * Set by clearLocalData (sign-out, account switch or deletion), after which this page only
+ * navigates away. From then on nothing is written to the device, so a sync still finishing in
+ * the background can never put the account's data back after it was cleared.
+ */
+let cleared = false;
+
+function saveDeviceCopy() {
+  if (cleared) return;
+  saveAgain = true;
+  if (saving) return;
+  useStore.setState({ saved: false });
+  saving = (async () => {
+    while (saveAgain && !cleared) {
+      saveAgain = false;
+      const s = useStore.getState();
+      try {
+        await set(CACHE_KEY, { snapshot: s.snapshot, pending: s.pending });
+      } catch {
+        /* IndexedDB blocked or full: the queue is still safe in localStorage */
+      }
+    }
+    saving = null;
+    if (!cleared) useStore.setState({ saved: true });
+  })();
+}
+
+/** Resolves once every change so far is in the device copy. */
+export async function deviceCopySaved(): Promise<void> {
+  while (saving) await saving;
+}
+
+/**
+ * Best effort when the page is being hidden or closed: if a follow-up write is still waiting
+ * behind one in progress, start it now. A browser may still end the page before an
+ * asynchronous IndexedDB write completes, so this narrows the window; it cannot close it.
+ */
+function saveBeforeLeaving() {
+  if (cleared || !saveAgain || !saving) return;
+  // The queued follow-up still runs afterwards (IndexedDB commits writes in the order they
+  // start), so \`saved\` only turns true once everything is in. At most one extra write, and only
+  // when the page is hidden mid-save.
+  const s = useStore.getState();
+  void set(CACHE_KEY, { snapshot: s.snapshot, pending: s.pending }).catch(() => {});
 }
 
 function readQueue(fallback: Command[]): Command[] {
@@ -196,6 +250,17 @@ export async function flush(): Promise<void> {
         scheduleRetry();
         return;
       }
+      if (res.status === 403 && (await res.clone().json().catch(() => null))?.code === "read_only") {
+        // A shared demo account: none of the queued changes can ever be saved. Say so, drop
+        // them all, and show the account as the server has it.
+        const dropped = useStore.getState().pending.length;
+        toast.info(dropped > 1 ? `${READ_ONLY_NOTICE} ${dropped} unsaved changes were discarded.` : READ_ONLY_NOTICE, { id: "read-only" });
+        publish({ pending: [] });
+        persist();
+        needsRead = true;
+        sent = true;
+        break;
+      }
       if (!res.ok) {
         // The server rejects a whole batch if any command in it is invalid. Never discard
         // the good ones with the bad: retry one at a time and drop only the culprit.
@@ -208,21 +273,30 @@ export async function flush(): Promise<void> {
         persist();
         needsRead = true;
       } else {
-        const reply = (await res.json()) as { results: { ok: boolean; error?: string }[]; version?: number; activity?: AppData["activity"] };
+        const reply = (await res.json()) as { results: { ok: boolean; error?: string; retry?: boolean }[]; version?: number; activity?: AppData["activity"] };
         const { results } = reply;
-        const failed = results.filter((r) => !r.ok);
+        // The server stops at the first change it could not write because the database was busy.
+        // That change and everything after it stay queued, in order, and are sent again shortly.
+        const retryFrom = results.findIndex((r) => r.retry);
+        const handled = retryFrom === -1 ? batch.length : retryFrom;
+        const failed = results.slice(0, handled).filter((r) => !r.ok);
         if (failed.length) toast.error(failed[0].error ?? "A change could not be saved");
         // Fold confirmed commands into the snapshot so the view stays stable until the next read.
         const s = useStore.getState();
-        const confirmed = batch.filter((_, i) => results[i]?.ok);
+        const confirmed = batch.slice(0, handled).filter((_, i) => results[i]?.ok);
         let snapshot = s.snapshot ? confirmed.reduce(applyCommand, s.snapshot) : null;
         // Exactly our own changes landed, and nothing else: the folded copy is the server's state.
         // Anything else (a rejection, another device's edit, an unknown version) means re-read.
-        const exact = !!s.snapshot && typeof s.snapshot.version === "number" && reply.version === s.snapshot.version + confirmed.length && !failed.length;
+        const exact = retryFrom === -1 && !!s.snapshot && typeof s.snapshot.version === "number" && reply.version === s.snapshot.version + confirmed.length && !failed.length;
         if (snapshot && exact) snapshot = { ...snapshot, version: reply.version!, activity: mergeActivity(reply.activity ?? [], snapshot.activity) };
         else needsRead = true;
-        publish({ snapshot, pending: s.pending.slice(batch.length) });
+        publish({ snapshot, pending: s.pending.slice(handled) });
         persist();
+        if (retryFrom !== -1) {
+          useStore.setState({ sync: "offline" });
+          scheduleRetry();
+          return;
+        }
       }
       generation++;
       sent = true;
@@ -239,9 +313,37 @@ export async function flush(): Promise<void> {
   }
 }
 
-/** Apply one or more changes now; they reach the server as soon as it can be reached. */
-export function dispatch(...commands: Command[]) {
-  if (!commands.length) return;
+/** A shared demo account: the server refuses every change, so none is shown or queued. */
+export const isReadOnly = () => !!useStore.getState().view?.user.readOnly;
+export const useReadOnly = () => useStore((s) => !!s.view?.user.readOnly);
+
+export const READ_ONLY_NOTICE = "This is a shared demo account, so changes aren't saved. Create your own account to make changes.";
+let lastReadOnlyNotice = 0;
+/** Says why nothing happened, without stacking a toast for every click. */
+export function noteReadOnly() {
+  if (Date.now() - lastReadOnlyNotice < 4000) return;
+  lastReadOnlyNotice = Date.now();
+  toast.info(READ_ONLY_NOTICE, { id: "read-only" });
+}
+
+/** Changes the app makes by itself (reminders), as opposed to something the person did. */
+const isAutomatic = (c: Command) => c.type === "notification.create";
+
+/**
+ * Apply one or more changes now; they reach the server as soon as it can be reached.
+ *
+ * Returns true only when every change was applied on this device and queued for the server, so
+ * callers may then say it worked (a success toast, an Undo). False means nothing was saved: a
+ * read-only demo account (already explained to the person), or a change that failed validation
+ * (already reported). A queued change the server later refuses is reported by the sync engine.
+ */
+export function dispatch(...commands: Command[]): boolean {
+  if (!commands.length) return false;
+  if (isReadOnly()) {
+    // Never applied locally or queued, so nothing looks saved that is not.
+    if (!commands.every(isAutomatic)) noteReadOnly();
+    return false;
+  }
   // Same rules as the server, checked up front, so nothing is shown as saved that could not be.
   const valid: Command[] = [];
   for (const c of commands) {
@@ -249,10 +351,11 @@ export function dispatch(...commands: Command[]) {
     if (parsed.success) valid.push(parsed.data);
     else toast.error(parsed.error.issues[0]?.code === "too_big" ? "That is too long to save" : "That change could not be saved");
   }
-  if (!valid.length) return;
+  if (!valid.length) return false;
   publish({ pending: [...useStore.getState().pending, ...valid] });
   persist();
   void flush();
+  return valid.length === commands.length;
 }
 
 let started = false;
@@ -273,8 +376,10 @@ export async function startSync() {
   window.addEventListener("online", () => void flush().then(() => refresh()));
   window.addEventListener("offline", () => useStore.setState({ sync: "offline" }));
   document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") saveBeforeLeaving();
     if (document.visibilityState === "visible" && !useStore.getState().pending.length) scheduleRefresh(50);
   });
+  window.addEventListener("pagehide", saveBeforeLeaving);
   window.addEventListener("focus", () => {
     if (!useStore.getState().pending.length) scheduleRefresh(50);
   });
@@ -296,7 +401,11 @@ export async function prepareLocalDataFor(email: string) {
 export async function clearLocalData() {
   // The view stays in memory until the imminent page change, so mounted screens never read null.
   useStore.setState({ pending: [] });
-  if (snapshotTimer) clearTimeout(snapshotTimer);
+  // Stop further writes, and let one already under way finish before deleting, so nothing of
+  // this account is written back afterwards.
+  cleared = true;
+  saveAgain = false;
+  await deviceCopySaved();
   await del(CACHE_KEY).catch(() => {});
   try {
     localStorage.removeItem(QUEUE_KEY);

@@ -11,7 +11,7 @@ import { Button, cn, Dialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTri
 import { EntityIcon, Logo } from "@/components/icons";
 import { secondsLeft, useFocus } from "@/lib/client/focus-store";
 import { deliver } from "@/lib/client/notify";
-import { clearLocalData, dispatch, refresh, startSync, useData, useStore } from "@/lib/client/store";
+import { clearLocalData, dispatch, refresh, startSync, useData, useReadOnly, useStore } from "@/lib/client/store";
 import { useUI } from "@/lib/client/ui-store";
 import { todayKey } from "@/lib/dates";
 import { computeAlerts } from "@/lib/notifications";
@@ -124,6 +124,7 @@ function Workspace({ children }: { children: ReactNode }) {
         <Sidebar collapsed={collapsed} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
+          <ReadOnlyBanner />
           <main className="relative min-h-0 flex-1 overflow-y-auto" id="main" tabIndex={-1}>
             <div className="page-glow" />
             <div className="anim-in relative mx-auto w-full max-w-6xl px-4 pt-5 pb-8 sm:px-6 lg:pb-10" key={`${pathname}:${today}`}>
@@ -214,17 +215,19 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
 function SyncIndicator() {
   const sync = useStore((s) => s.sync);
   const pendingCount = useStore((s) => s.pending.length);
+  // data-saved: the device copy is up to date, so even an offline reload reopens exactly this.
+  const saved = useStore((s) => s.saved);
   if (sync === "synced") {
     return (
       <Tip label="All changes saved">
-        <span data-testid="sync-status" data-state="synced" className="hidden size-8 items-center justify-center text-faint sm:flex"><Check className="size-3.5" /></span>
+        <span data-testid="sync-status" data-state="synced" data-saved={saved} className="hidden size-8 items-center justify-center text-faint sm:flex"><Check className="size-3.5" /></span>
       </Tip>
     );
   }
   if (sync === "offline") {
     return (
       <Tip label={pendingCount ? `Offline. ${pendingCount} change${pendingCount === 1 ? "" : "s"} will sync when you reconnect.` : "Offline. Your changes are saved on this device."}>
-        <span data-testid="sync-status" data-state="offline" className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-warning">
+        <span data-testid="sync-status" data-state="offline" data-saved={saved} className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-warning">
           <CloudOff className="size-3.5" />
           <span className="tabular">{pendingCount || "Offline"}</span>
         </span>
@@ -233,7 +236,7 @@ function SyncIndicator() {
   }
   return (
     <Tip label="Saving">
-      <span data-testid="sync-status" data-state="syncing" className="flex size-8 items-center justify-center text-faint"><Loader2 className="size-3.5 animate-spin" /></span>
+      <span data-testid="sync-status" data-state="syncing" data-saved={saved} className="flex size-8 items-center justify-center text-faint"><Loader2 className="size-3.5 animate-spin" /></span>
     </Tip>
   );
 }
@@ -277,14 +280,17 @@ function ProfileMenu() {
         <div className="px-2.5 py-1.5">
           <p className="truncate text-[13px] font-medium">{user.name}</p>
           <p className="truncate text-xs text-faint">{user.email}</p>
-          {isDemoEmail(user.email) && <p className="mt-1 w-fit rounded bg-accent/12 px-1.5 py-0.5 text-[11px] font-medium text-accent">Demo account</p>}
+          {isDemoEmail(user.email) && <p className="mt-1 w-fit rounded bg-accent/12 px-1.5 py-0.5 text-[11px] font-medium text-accent">Shared demo account</p>}
         </div>
         <MenuSeparator />
         <MenuItem onSelect={() => router.push("/settings")}><SettingsIcon /> Settings</MenuItem>
         <MenuItem onSelect={() => useUI.getState().setShortcutsOpen(true)}><Keyboard /> Keyboard shortcuts</MenuItem>
-        <MenuItem onSelect={() => dispatch({ type: "settings.update", settings: { theme: dark ? "light" : "dark" } })}>
-          {dark ? <Sun /> : <Moon />} {dark ? "Light mode" : "Dark mode"}
-        </MenuItem>
+        {/* The theme is an account setting, which a read-only demo account can't save. */}
+        {!user.readOnly && (
+          <MenuItem onSelect={() => dispatch({ type: "settings.update", settings: { theme: dark ? "light" : "dark" } })}>
+            {dark ? <Sun /> : <Moon />} {dark ? "Light mode" : "Dark mode"}
+          </MenuItem>
+        )}
         <MenuSeparator />
         {isDemoEmail(user.email) && <MenuItem onSelect={() => void signOut("/demo")}><Users /> Switch demo account</MenuItem>}
         <MenuItem onSelect={() => void signOut()}><LogOut /> Sign out</MenuItem>
@@ -293,8 +299,23 @@ function ProfileMenu() {
   );
 }
 
+/** Shown on every screen of a shared demo account, so nobody expects their changes to be kept. */
+function ReadOnlyBanner() {
+  const readOnly = useReadOnly();
+  if (!readOnly) return null;
+  return (
+    <div role="status" data-testid="read-only-banner" className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-line bg-accent/10 px-3 py-1.5 text-[12.5px] text-ink sm:px-4">
+      {/* The darker accent shade: plain accent text falls short of 4.5:1 on this tinted strip in the light theme. */}
+      <span className="font-medium text-accent-hover">Read-only demo</span>
+      <span className="text-muted">Explore everything freely: this account is shared, so changes aren&apos;t saved.</span>
+      <button onClick={() => void signOut("/demo")} className="font-medium text-accent-hover underline underline-offset-2 hover:decoration-2">Switch persona</button>
+    </div>
+  );
+}
+
 function TopBar() {
   const unread = useData((d) => d.notifications.filter((n) => !n.readAt && !n.dismissedAt).length);
+  const readOnly = useReadOnly();
   const toggleSidebar = useUI((s) => s.toggleSidebar);
   return (
     <header className="flex h-13 shrink-0 items-center gap-2 border-b border-line bg-bg/80 px-3 backdrop-blur sm:px-4">
@@ -319,9 +340,11 @@ function TopBar() {
             {unread > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent ring-2 ring-bg" />}
           </Link>
         </Tip>
-        <Button variant="primary" size="md" className="hidden sm:inline-flex" onClick={() => useUI.getState().openQuickAdd()}>
-          <Plus /> New task
-        </Button>
+        {!readOnly && (
+          <Button variant="primary" size="md" className="hidden sm:inline-flex" onClick={() => useUI.getState().openQuickAdd()}>
+            <Plus /> New task
+          </Button>
+        )}
         <ProfileMenu />
       </div>
     </header>
@@ -331,7 +354,9 @@ function TopBar() {
 function MobileNav() {
   const [more, setMore] = useState(false);
   const pathname = usePathname();
-  const items = [NAV_MAIN[0], NAV_MAIN[2], null, NAV_MAIN[3]];
+  const readOnly = useReadOnly();
+  // A shared demo account has no add button: its slot shows another screen instead.
+  const items = [NAV_MAIN[0], NAV_MAIN[2], readOnly ? NAV_MAIN[1] : null, NAV_MAIN[3]];
   const moreItems = [NAV_MAIN[1], NAV_MAIN[4], NAV_MAIN[5], ...NAV_GROW, ...NAV_OTHER];
   return (
     <>

@@ -4,7 +4,7 @@ import { CalendarClock, Clock, Flag, Folder, Hash, Repeat, Sparkles } from "luci
 import { useMemo, useState } from "react";
 import { Badge, Button, cn, Dialog, Field, Input, Select } from "@/components/ui";
 import { createFromParsed } from "@/lib/client/actions";
-import { useData } from "@/lib/client/store";
+import { useData, useReadOnly } from "@/lib/client/store";
 import { useUI, type QuickAddSeed } from "@/lib/client/ui-store";
 import { allDayIso, combine, formatDue, formatMinutes, inputDate, inputTime } from "@/lib/dates";
 import { parseTask, type ParsedTask } from "@/lib/parser";
@@ -32,11 +32,27 @@ function ParsedPreview({ parsed }: { parsed: ParsedTask }) {
   );
 }
 
+type SmartCaptureProps = { seed?: QuickAddSeed; inbox?: boolean; autoFocus?: boolean; onSaved?: (id: string) => void; showReviewAlways?: boolean };
+
 /**
  * Quick capture with a review step. As you type, phrases are recognised and shown;
  * the review fields can correct anything the parser got wrong before it is saved.
+ * A shared demo account can't add tasks, so it gets a short note instead of an input.
  */
-export function SmartCapture({ seed, inbox, autoFocus, onSaved, showReviewAlways }: { seed?: QuickAddSeed; inbox?: boolean; autoFocus?: boolean; onSaved?: (id: string) => void; showReviewAlways?: boolean }) {
+export function SmartCapture(props: SmartCaptureProps) {
+  const readOnly = useReadOnly();
+  if (readOnly) {
+    return (
+      <p data-testid="capture-read-only" className="flex items-center gap-2 text-[13px] text-muted">
+        <Sparkles className="size-4 shrink-0 text-accent" aria-hidden="true" />
+        Quick capture turns a sentence like &ldquo;Plan my week tomorrow at 9am, high priority&rdquo; into a task. It&apos;s off in this read-only demo account.
+      </p>
+    );
+  }
+  return <SmartCaptureEditor {...props} />;
+}
+
+function SmartCaptureEditor({ seed, inbox, autoFocus, onSaved, showReviewAlways }: SmartCaptureProps) {
   const [text, setText] = useState(seed?.text ?? "");
   const [overrides, setOverrides] = useState<{ title?: string; date?: string; time?: string; priority?: number | null; projectId?: string | null }>({});
   const allProjects = useData((d) => d.projects);
@@ -70,6 +86,8 @@ export function SmartCapture({ seed, inbox, autoFocus, onSaved, showReviewAlways
       if (seed.status === "done") extra.completedAt = new Date().toISOString();
     }
     const id = createFromParsed(final, extra);
+    // Not saved (say, a read-only demo account): keep what was typed rather than pretend.
+    if (!id) return;
     setText("");
     setOverrides({});
     onSaved?.(id);
