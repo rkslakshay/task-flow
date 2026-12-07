@@ -185,13 +185,17 @@ const isTyping = (el: EventTarget | null) => {
 export function TaskList({ projectId }: { projectId?: string }) {
   const tasks = useData((d) => d.tasks);
   // A saved view can be opened directly, e.g. from the command palette: /tasks?view=<id>
+  // Read only: React may discard this first render and run it again before it commits (a slow
+  // navigation is interrupted by other updates), and the URL is not updated until then, so the
+  // pending view is cleared only after mounting (the effect below), never here.
   const [initialView] = useState(() => {
     if (projectId) return null;
-    const pending = useUI.getState().pendingView;
-    if (pending) useUI.setState({ pendingView: null });
-    const id = pending ?? new URLSearchParams(location.search).get("view");
+    const id = useUI.getState().pendingView ?? new URLSearchParams(location.search).get("view");
     return id ? ((getData().user.settings.savedViews ?? []).find((v) => v.id === id) ?? null) : null;
   });
+  useEffect(() => {
+    if (!projectId && useUI.getState().pendingView) useUI.setState({ pendingView: null });
+  }, [projectId]);
   const [filters, setFilters] = useState<TaskFilters>(initialView ? { ...EMPTY_FILTERS, ...initialView.filters } : { ...EMPTY_FILTERS, projectId: projectId ?? null });
   const [sort, setSort] = useState<SortKey>(initialView?.sort ?? "priority");
   const [cursor, setCursor] = useState(-1);

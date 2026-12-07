@@ -75,10 +75,49 @@ test("saved views: save, switch, persist, open from the palette, delete", async 
   await page.getByRole("option", { name: "Fires" }).click();
   await expect(page).toHaveURL(/\/tasks\?view=/);
   await expect(page.getByTestId("task-row")).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Saved views" }).getByRole("button", { name: "Fires", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Delete view Fires" }).click();
   await synced(page);
   expect((await data(page)).user.settings.savedViews).toEqual([]);
+});
+
+// Regression: on a slow device, React may restart the first render of the task list before it
+// commits, and the URL changes only on commit. The view picked in the palette used to be consumed
+// by the discarded render, so the list showed "All open" while the URL named the view. Slowing
+// the CPU (Chromium only, through DevTools) made that happen in about half of the openings.
+test("a saved view opened from the palette is applied on a slow device", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "CPU throttling is a Chromium DevTools feature");
+  test.setTimeout(150000);
+  await registerUser(page);
+  await page.goto("/tasks");
+  await quickAdd(page, "Fire drill urgent");
+  await quickAdd(page, "Water plants");
+  const rows = page.getByTestId("task-row");
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByRole("button", { name: "Urgent", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save view" }).click();
+  await page.getByLabel("View name").fill("Fires");
+  await page.getByLabel("View name").press("Enter");
+  await synced(page);
+
+  const cdp = await page.context().newCDPSession(page);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await page.goto("/");
+    await page.locator("#main h1").waitFor();
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await page.keyboard.press("Control+k");
+    await page.getByPlaceholder(/Search tasks, projects/).fill("fires");
+    await page.getByRole("option", { name: "Fires" }).click();
+    await expect(page, `attempt ${attempt}: URL`).toHaveURL(/\/tasks\?view=/, { timeout: 20000 });
+    const views = page.getByRole("group", { name: "Saved views" });
+    await expect(views.getByRole("button", { name: "Fires", exact: true }), `attempt ${attempt}: view selected`).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+    await expect(rows, `attempt ${attempt}: list filtered`).toHaveCount(1, { timeout: 20000 });
+    await expect(rows).toContainText("Fire drill");
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  }
 });
 
 test("overdue tasks move together, keep their times, and can be put back", async ({ page }) => {

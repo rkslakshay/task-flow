@@ -1,16 +1,16 @@
 # Testing report
 
-**Latest full run: 7 December 2026**, final release validation before publication. Windows 11, Node 24.19, npm 11.17, against the production build. All of these are **local checks** on this PC. The opt-in tests against a real remote database and the state of hosting are described separately in [Remote database and hosting](#remote-database-and-hosting). Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
+**Latest full run: 7 December 2026, afternoon**: the final uninterrupted validation after the [saved-views fix](#saved-views-fix). Windows 11, Node 24.19, npm 11.17, against the production build. All of these are **local checks** on this PC. The opt-in tests against a real remote database and the state of hosting are described separately in [Remote database and hosting](#remote-database-and-hosting). Earlier findings and changes are in [PRODUCT_AUDIT.md](PRODUCT_AUDIT.md).
 
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript | `npm run typecheck` | Pass, no errors |
 | Lint | `npm run lint` | Pass, 0 errors, 1 warning |
 | Unit and integration | `npm test` | **292 of 292 passed** (15 files) |
-| End-to-end, Chromium desktop | `npm run test:e2e` | **93 of 93 passed** |
+| End-to-end, Chromium desktop | `npm run test:e2e` | **94 of 94 passed** (including the saved-views regression test) |
 | End-to-end, Chromium phone (Pixel 7) | mobile suites | **13 of 13 passed** |
-| End-to-end, Firefox | core and release-polish suites | **35 of 36 passed**: one intermittent failure, not reproduced in 10 reruns (below) |
-| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **36 of 36 passed** |
+| End-to-end, Firefox | core and release-polish suites | **36 of 36 passed**, plus 1 intentional skip (the Chromium-only regression test) |
+| End-to-end, WebKit (Safari's engine) | core and release-polish suites | **36 of 36 passed**, plus 1 intentional skip (the Chromium-only regression test) |
 | Production build | `npm run build` | Pass |
 | Production dependency audit | `npm audit --omit=dev` | 0 vulnerabilities |
 
@@ -20,14 +20,37 @@ The one lint warning is informational: React Compiler skips optimising the habit
 
 **Your data:** all testing used throwaway databases: `data/e2e-test.db` for the browser tests, and temporary files outside the project for the unit tests and the screenshot script. Your own database, its backups and the earlier screenshot database were never opened; their checksums were compared before and after every check and are unchanged.
 
-### 7 December run
+### 7 December final run
 
-Final release validation, run once on the complete working tree:
+The complete suite, run once without interruption after the saved-views fix:
+
+- **Browser suite: 179 passed, 0 failed, 2 skipped** (181 tests; exit code 0; 21.5 minutes): Chromium desktop 94 of 94, Chromium phone 13 of 13, Firefox 36 of 36, WebKit 36 of 36.
+- **The two skips are intentional.** They are the saved-views regression test on Firefox and WebKit: it slows the CPU through Chromium's DevTools, which those browsers don't have, so it skips itself there.
+- **Saved views:** the original test ("saved views: save, switch, persist, open from the palette, delete") passed on Chromium, Firefox and WebKit, and the slowed-CPU regression test passed on Chromium.
+- **No retries**, worker errors or flaky results.
+- **No standby:** the PC was kept awake for the run (a temporary hold, with no change to its power settings), and Windows logged no sleep or standby during it.
+- **Other checks:** `npm run verify` (TypeScript, lint with 0 errors and 1 warning, **292 of 292** unit tests, the production build) passed after the fix, and no code or test file changed afterwards. `npm audit --omit=dev`: 0 vulnerabilities.
+
+This supersedes the two runs below: the release run that found the saved-views failure, and a first post-fix run that a 14-hour standby interrupted.
+
+### 7 December release run (before the fix)
+
+Final release validation, run once on the complete working tree, before the saved-views fix:
 
 - **Results:** `npm run verify` (TypeScript, lint with 0 errors and 1 warning, **292 of 292** unit tests, the production build) passed. The full browser suite (18 minutes) passed **177 of 178**: Chromium desktop 93, Chromium phone 13, Firefox 35 of 36, WebKit 36.
-- **The one failure (Firefox, "saved views" in `polish.spec.ts`):** after a saved view was opened from the command palette, the list still showed all tasks instead of the view. The same test then passed **10 of 10** reruns on Firefox, and passed on Chromium and WebKit in the full run, so it is intermittent and was not changed. A plausible cause, not yet confirmed: `src/components/tasks/task-list.tsx` reads and clears the palette's pending view inside a state initialiser. If React restarts that first render during navigation, the second attempt may find neither the pending view nor the new URL. It is harmless (clicking the view's chip applies it) and is noted for a later fix.
+- **The one failure (Firefox, "saved views" in `polish.spec.ts`):** after a saved view was opened from the command palette, the list still showed all tasks instead of the view. It did not recur in 10 Firefox reruns at the time. It has since been reproduced, explained and fixed; see [Saved-views fix](#saved-views-fix).
 - **New since 29 November:** shared read-only demo accounts; saving the offline copy immediately; a per-request Content Security Policy and HSTS; deployment-aware landing and onboarding text; focus returning to where a task dialog was opened; remote (Turso) database support with a safeguard that stops a hosted copy from ever falling back to a local file; and a safe, reproducible screenshot script. The browser run covers the demo, offline, security-header and focus changes. Unit tests cover the rest (see [What the tests cover](#what-the-tests-cover)).
 - **No retries** were configured. Before this run, the WebKit offline-reload test failed about 3 times in 10; after the offline-copy fix it passed 26 of 26 repeats on 6 December, and it passed again here.
+
+### Saved-views fix
+
+The intermittent Firefox failure from the [7 December release run](#7-december-release-run-before-the-fix), traced and fixed afterwards:
+
+- **Reproduced:** at normal speed it passed 60 of 60 times on Firefox (10, 30, and 20 under extra CPU load). With Chromium's CPU slowed down through DevTools (6× and 20×), opening the view from the palette failed **9 of 20** times with exactly the reported symptom: the address showed the view, but the list showed "All open".
+- **Cause, confirmed by the fix:** `src/components/tasks/task-list.tsx` read the palette's pending view **and cleared it** while rendering. On a slow device, React can discard that first render before it is shown and render again; the second attempt found the pending view gone, and the address bar not yet updated (Next.js changes it only once the new page is shown), so it fell back to "All open". The fix only reads the pending view while rendering and clears it once the list is on screen.
+- **Regression test:** `polish.spec.ts`, "a saved view opened from the palette is applied on a slow device" (Chromium only, because CPU slowdown is a Chromium DevTools feature) opens the view five times with the CPU slowed 6× and checks the address, the selected view and the filtered list. Against the old code it failed **3 of 3** runs; with the fix it passed **5 of 5** (25 slowed openings). The existing saved-views test now also checks that the view's button is selected.
+- **After the fix:** 0 failures in 45 slowed openings (against 9 of 20 before); the original test passed **25 of 25** consecutive Firefox runs; `npm run verify` passed (292 of 292 unit tests, build); production audit: 0 vulnerabilities.
+- **First full run after the fix (interrupted, superseded by the [7 December final run](#7-december-final-run)):** 178 passed, 1 failed, 2 skipped. The one failure ("one invalid change never discards other queued changes", unrelated to saved views) was running when this PC went into standby for about 14 hours, which froze the test (Windows logged standby from 01:37 to 15:30). It then passed **5 of 5** on its own, and the whole suite passed in the final run.
 
 ### 29 November run
 
@@ -194,7 +217,7 @@ npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
-`npm run test:e2e` runs everything on all projects, about 18 minutes in total on this machine. To run only Chromium:
+`npm run test:e2e` runs everything on all projects, about 20 minutes in total on this machine. To run only Chromium:
 
 ```bash
 npx playwright test --project=desktop --project=mobile
